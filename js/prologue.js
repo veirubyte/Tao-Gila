@@ -185,7 +185,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const proceedPrompt = document.getElementById('proceed-prompt');
     const flashOverlay = document.getElementById('flash');
     
-    const message = "Imagine if you wake up one day, on a very barren land... No memories. No name. Just the howling wind and unfamiliar creatures lurking in the shadows all around... Will you survive?";
+    let message = "Imagine if you wake up one day, on a very barren land... No memories. No name. Just the howling wind and unfamiliar creatures lurking in the shadows all around... Will you survive?";
     let charIndex = 0;
     
     phoneContainer.addEventListener('click', (e) => {
@@ -240,17 +240,66 @@ document.addEventListener("DOMContentLoaded", () => {
                     spinner.classList.add('hidden');
                 }
                 
-                // Short delay before message starts
+                // Show name input after spinner
                 setTimeout(() => {
-                    // Fade in screen content
-                    if (messageContainer) messageContainer.style.opacity = '1';
+                    const nameContainer = document.getElementById('name-input-container');
+                    const nameInput = document.getElementById('player-name-input');
+                    const nameSubmitBtn = document.getElementById('name-submit-btn');
                     
-                    // Play another beep to signify ready
-                    playTypeSound();
+                    if (nameContainer) nameContainer.classList.remove('hidden');
+                    if (nameInput) {
+                        setTimeout(() => nameInput.focus(), 100);
+                    }
                     
-                    // Start typing
-                    setTimeout(typeMessage, 400);
-                }, 800); // 800ms delay after spinner hides
+                    function submitName() {
+                        const name = nameInput ? nameInput.value.trim() : '';
+                        if (!name) {
+                            // Shake the input if empty
+                            if (nameInput) {
+                                nameInput.style.borderColor = 'rgba(255, 80, 80, 0.6)';
+                                nameInput.style.animation = 'heavy-glitch 0.2s';
+                                setTimeout(() => {
+                                    nameInput.style.borderColor = '';
+                                    nameInput.style.animation = '';
+                                    nameInput.focus();
+                                }, 300);
+                            }
+                            return;
+                        }
+                        
+                        // Store the name
+                        sessionStorage.setItem('taoGilaPlayerName', name);
+                        playTypeSound();
+                        
+                        // Hide name input
+                        if (nameContainer) nameContainer.classList.add('hidden');
+                        
+                        // Build the personalized message
+                        message = "Imagine if you wake up one day, " + name + ", on a very barren land... No memories. No name. Just the howling wind and unfamiliar creatures lurking in the shadows all around... Will you survive?";
+                        
+                        // Fade in screen content and start typing
+                        setTimeout(() => {
+                            if (messageContainer) messageContainer.style.opacity = '1';
+                            playTypeSound();
+                            setTimeout(typeMessage, 400);
+                        }, 500);
+                    }
+                    
+                    if (nameSubmitBtn) {
+                        nameSubmitBtn.addEventListener('click', (ev) => {
+                            ev.stopPropagation();
+                            submitName();
+                        });
+                    }
+                    if (nameInput) {
+                        nameInput.addEventListener('keydown', (ev) => {
+                            if (ev.key === 'Enter') {
+                                ev.preventDefault();
+                                submitName();
+                            }
+                        });
+                    }
+                }, 500);
             }, 2000); // 2s loading duration
             
             powerButton.style.pointerEvents = 'none';

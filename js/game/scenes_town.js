@@ -22,40 +22,78 @@
       function wToC(wx, wz) {
         return { cx: (wx + 40) / 80 * 1024, cy: (50 - wz) / 260 * 2048 };
       }
-      // Draw a soft wide trail
+      // Pseudo-noise function for trail edge irregularity
+      function noise1D(t) {
+        return Math.sin(t*2.1)*0.4 + Math.sin(t*5.7)*0.3 + Math.sin(t*11.3)*0.2 + Math.sin(t*23.1)*0.1;
+      }
+      
       gCtx.lineCap = 'round';
       gCtx.lineJoin = 'round';
-      // Outer soft glow
-      gCtx.strokeStyle = 'rgba(12, 10, 7, 0.5)';
-      gCtx.lineWidth = 80;
-      gCtx.beginPath();
-      var p0 = wToC(G.TRAIL_POINTS[0].x, G.TRAIL_POINTS[0].z);
-      gCtx.moveTo(p0.cx, p0.cy);
-      for (var i = 1; i < G.TRAIL_POINTS.length; i++) {
-        var pi = wToC(G.TRAIL_POINTS[i].x, G.TRAIL_POINTS[i].z);
-        gCtx.lineTo(pi.cx, pi.cy);
+      
+      // Draw irregular trail edges — multiple offset passes
+      for (var pass = 0; pass < 3; pass++) {
+        var widths = [85, 50, 20];
+        var colors = ['rgba(12, 10, 7, 0.5)', 'rgba(16, 13, 9, 0.7)', 'rgba(20, 16, 11, 0.6)'];
+        var noiseScale = [15, 8, 3];
+        gCtx.strokeStyle = colors[pass];
+        gCtx.lineWidth = widths[pass];
+        gCtx.beginPath();
+        var p0 = wToC(G.TRAIL_POINTS[0].x, G.TRAIL_POINTS[0].z);
+        gCtx.moveTo(p0.cx, p0.cy);
+        for (var i = 1; i < G.TRAIL_POINTS.length; i++) {
+          var pi = wToC(G.TRAIL_POINTS[i].x, G.TRAIL_POINTS[i].z);
+          // Add noise offsets to each point
+          var nx = noise1D(i * 3.7 + pass) * noiseScale[pass];
+          var ny = noise1D(i * 2.3 + pass * 5) * noiseScale[pass];
+          gCtx.lineTo(pi.cx + nx, pi.cy + ny);
+        }
+        gCtx.stroke();
       }
-      gCtx.stroke();
-      // Inner lighter path
-      gCtx.strokeStyle = 'rgba(16, 13, 9, 0.7)';
-      gCtx.lineWidth = 45;
-      gCtx.beginPath();
-      gCtx.moveTo(p0.cx, p0.cy);
-      for (var i = 1; i < G.TRAIL_POINTS.length; i++) {
-        var pi = wToC(G.TRAIL_POINTS[i].x, G.TRAIL_POINTS[i].z);
-        gCtx.lineTo(pi.cx, pi.cy);
+      
+      // Dirt patches along trail edges
+      for (var dp = 0; dp < 40; dp++) {
+        var segIdx = Math.floor(Math.random() * (G.TRAIL_POINTS.length - 1));
+        var t = Math.random();
+        var ax = G.TRAIL_POINTS[segIdx].x, az = G.TRAIL_POINTS[segIdx].z;
+        var bx = G.TRAIL_POINTS[segIdx+1].x, bz = G.TRAIL_POINTS[segIdx+1].z;
+        var px = ax + (bx - ax) * t + (Math.random() - 0.5) * 8;
+        var pz = az + (bz - az) * t + (Math.random() - 0.5) * 8;
+        var cp = wToC(px, pz);
+        var dirtR = 5 + Math.random() * 15;
+        gCtx.fillStyle = 'rgba(' + (10 + Math.floor(Math.random()*8)) + ',' + (8 + Math.floor(Math.random()*6)) + ',' + (5 + Math.floor(Math.random()*4)) + ',0.4)';
+        gCtx.beginPath();
+        // Irregular blob shape
+        for (var a = 0; a < Math.PI * 2; a += 0.3) {
+          var r = dirtR * (0.7 + noise1D(a * 5 + dp) * 0.5);
+          var bx2 = cp.cx + Math.cos(a) * r;
+          var by2 = cp.cy + Math.sin(a) * r;
+          if (a === 0) gCtx.moveTo(bx2, by2);
+          else gCtx.lineTo(bx2, by2);
+        }
+        gCtx.closePath();
+        gCtx.fill();
       }
-      gCtx.stroke();
-      // Center worn line
-      gCtx.strokeStyle = 'rgba(20, 16, 11, 0.6)';
-      gCtx.lineWidth = 18;
-      gCtx.beginPath();
-      gCtx.moveTo(p0.cx, p0.cy);
-      for (var i = 1; i < G.TRAIL_POINTS.length; i++) {
-        var pi = wToC(G.TRAIL_POINTS[i].x, G.TRAIL_POINTS[i].z);
-        gCtx.lineTo(pi.cx, pi.cy);
+      
+      // Puddle stains on canvas (dark wet spots)
+      for (var pu = 0; pu < 15; pu++) {
+        var segIdx2 = Math.floor(Math.random() * (G.TRAIL_POINTS.length - 1));
+        var t2 = Math.random();
+        var a2x = G.TRAIL_POINTS[segIdx2].x, a2z = G.TRAIL_POINTS[segIdx2].z;
+        var b2x = G.TRAIL_POINTS[segIdx2+1].x, b2z = G.TRAIL_POINTS[segIdx2+1].z;
+        var ppx = a2x + (b2x - a2x) * t2 + (Math.random() - 0.5) * 4;
+        var ppz = a2z + (b2z - a2z) * t2 + (Math.random() - 0.5) * 4;
+        var cpp = wToC(ppx, ppz);
+        var pudRx = 8 + Math.random() * 18;
+        var pudRy = 5 + Math.random() * 10;
+        gCtx.fillStyle = 'rgba(5, 8, 12, 0.5)';
+        gCtx.beginPath();
+        gCtx.ellipse(cpp.cx, cpp.cy, pudRx, pudRy, Math.random() * Math.PI, 0, Math.PI * 2);
+        gCtx.fill();
+        // Subtle highlight rim
+        gCtx.strokeStyle = 'rgba(20, 25, 35, 0.3)';
+        gCtx.lineWidth = 1;
+        gCtx.stroke();
       }
-      gCtx.stroke();
     }
     var gTex = new THREE.CanvasTexture(gCanvas);
     gTex.wrapS = THREE.ClampToEdgeWrapping; gTex.wrapT = THREE.ClampToEdgeWrapping;
@@ -64,6 +102,26 @@
       new THREE.MeshStandardMaterial({ map: gTex, roughness: 1.0 })
     );
     ground.rotation.x = -Math.PI/2; ground.position.set(0, 0, -80); ground.receiveShadow = true; sc.add(ground);
+
+    // 3D Puddle meshes along trail
+    if (G.TRAIL_POINTS) {
+      var pudM = new THREE.MeshStandardMaterial({color:0x060a10, metalness:0.85, roughness:0.15, transparent:true, opacity:0.7});
+      for (var pi3 = 0; pi3 < 10; pi3++) {
+        var sIdx = Math.floor(Math.random() * (G.TRAIL_POINTS.length - 1));
+        var tt = Math.random();
+        var ptA = G.TRAIL_POINTS[sIdx], ptB = G.TRAIL_POINTS[sIdx + 1];
+        var pudX = ptA.x + (ptB.x - ptA.x) * tt + (Math.random() - 0.5) * 3;
+        var pudZ = ptA.z + (ptB.z - ptA.z) * tt + (Math.random() - 0.5) * 3;
+        if (tooCloseToBuilding(pudX, pudZ, 5)) continue;
+        var pudGeo = new THREE.CircleGeometry(0.3 + Math.random() * 0.6, 12);
+        pudGeo.scale(1.0, 0.6 + Math.random() * 0.4, 1.0);
+        var pudMesh = new THREE.Mesh(pudGeo, pudM);
+        pudMesh.rotation.x = -Math.PI / 2;
+        pudMesh.position.set(pudX, 0.005, pudZ);
+        pudMesh.rotation.z = Math.random() * Math.PI;
+        sc.add(pudMesh);
+      }
+    }
 
     // Moon
     var moon=new THREE.Mesh(new THREE.SphereGeometry(3,16,16),new THREE.MeshBasicMaterial({color:0x7788aa}));
@@ -86,6 +144,17 @@
         if (Math.sqrt(dx*dx + dz*dz) < minDist) return true;
       }
       return false;
+    }
+    // Helper: distance from point to nearest trail segment
+    function distToTrail(px, pz) {
+      if (!G.TRAIL_POINTS) return 999;
+      var minD = 999;
+      for (var i = 0; i < G.TRAIL_POINTS.length; i++) {
+        var t = G.TRAIL_POINTS[i];
+        var d = Math.sqrt((px-t.x)*(px-t.x) + (pz-t.z)*(pz-t.z));
+        if (d < minD) minD = d;
+      }
+      return minD;
     }
 
     // Filipino House Builder
@@ -265,34 +334,118 @@
       sc.add(pG);
     }
 
-    // Rocks
-    var rockM=new THREE.MeshStandardMaterial({color:0x111111, roughness:0.9});
-    for(var i=0;i<60;i++){
-      var s = 0.2 + Math.random()*0.8;
-      var rx = (Math.random()-0.5)*40;
-      var rz = 10 - Math.random()*180;
-      if (tooCloseToBuilding(rx, rz, 6)) continue;
+    // Rocks — clustered along trail edges with larger boulders at trail bends
+    for(var i=0;i<16;i++){
+      var s, rx, rz;
+      if (i < 100) {
+        // Most rocks cluster near the trail
+        var segIdx = Math.floor(Math.random() * (G.TRAIL_POINTS.length - 1));
+        var tt = Math.random();
+        var ptA = G.TRAIL_POINTS[segIdx], ptB = G.TRAIL_POINTS[segIdx + 1];
+        rx = ptA.x + (ptB.x - ptA.x) * tt + (Math.random() - 0.5) * 10;
+        rz = ptA.z + (ptB.z - ptA.z) * tt + (Math.random() - 0.5) * 10;
+        s = 0.1 + Math.random() * 0.2;
+      } else {
+        // Some scattered far from trail
+        rx = (Math.random()-0.5)*40;
+        rz = 10 - Math.random()*180;
+        s = 0.15 + Math.random() * 0.25;
+      }
+      if (tooCloseToBuilding(rx, rz, 5)) continue;
+      // Larger boulders at trail bends (near trail points directly)
+      var dtt = distToTrail(rx, rz);
+      if (dtt < 3 && Math.random() > 0.7) s = 0.4 + Math.random() * 0.6;
+      
+      // Grey or dark brown stones
+      var rockColor = Math.random() > 0.5 ? 
+        0x3a3a3a + Math.floor(Math.random() * 0x222222) : // Grey
+        0x3a2e24 + Math.floor(Math.random() * 0x111111);  // Brown
+      var rockM2 = new THREE.MeshStandardMaterial({color:rockColor, roughness:0.9});
       var rockGeo = new THREE.DodecahedronGeometry(s, 1);
       var posArray = rockGeo.attributes.position.array;
       for(var j=0; j<posArray.length; j+=3) {
-        posArray[j] += (Math.random()-0.5)*s*0.3;
+        posArray[j] += (Math.random()-0.5)*s*0.35;
         posArray[j+1] += (Math.random()-0.5)*s*0.3;
-        posArray[j+2] += (Math.random()-0.5)*s*0.3;
+        posArray[j+2] += (Math.random()-0.5)*s*0.35;
       }
-      var rock = mk(rockGeo, rockM, [rx, s*0.2, rz]);
+      var rock = mk(rockGeo, rockM2, [rx, s*0.3, rz]);
       rock.rotation.set(Math.random()*Math.PI, Math.random()*Math.PI, 0);
       sc.add(rock);
     }
 
-    // Trees (clustered around buildings and along the edges)
-    var trM=new THREE.MeshStandardMaterial({color:0x040302,roughness:1});
-    var lvM=new THREE.MeshStandardMaterial({color:0x020302,roughness:0.9});
+    // Road debris — small visible rocks directly on the trail
+    for(var rd=0;rd<40;rd++){
+      var rSegIdx = Math.floor(Math.random() * (G.TRAIL_POINTS.length - 1));
+      var rtt = Math.random();
+      var rptA = G.TRAIL_POINTS[rSegIdx], rptB = G.TRAIL_POINTS[rSegIdx + 1];
+      var rdx = rptA.x + (rptB.x - rptA.x) * rtt + (Math.random() - 0.5) * 3;
+      var rdz = rptA.z + (rptB.z - rptA.z) * rtt + (Math.random() - 0.5) * 3;
+      if (tooCloseToBuilding(rdx, rdz, 4)) continue;
+      var rds = 0.05 + Math.random() * 0.1;
+      var rdColor = Math.random() > 0.5 ? 0x404040 : 0x3d3126;
+      var rdMat = new THREE.MeshStandardMaterial({color:rdColor, roughness:0.9});
+      var rdGeo = new THREE.DodecahedronGeometry(rds, 0);
+      var rdRock = mk(rdGeo, rdMat, [rdx, rds*0.4, rdz]);
+      rdRock.rotation.set(Math.random()*Math.PI, Math.random()*Math.PI, 0);
+      sc.add(rdRock);
+    }
+
+    function spawnExactly(count, spawnFunc) {
+      var spawned = 0;
+      var attempts = 0;
+      while(spawned < count && attempts < 200) {
+        attempts++;
+        var tx = (Math.random()>0.5 ? 1 : -1) * (5 + Math.random()*25);
+        var tz = 10 - Math.random() * 180;
+        if (tooCloseToBuilding(tx, tz, 3) || tooCloseToTrail(tx, tz, 5)) continue;
+        spawnFunc(tx, tz);
+        spawned++;
+      }
+    }
+    
+    // Trashcans (exactly 4, near road)
+    var tcanM = new THREE.MeshStandardMaterial({color:0x333333, roughness:0.7, metalness:0.3});
+    var tcans = [];
+    for(var i=0; i<4; i++){
+      var segIdx = Math.floor(Math.random() * (G.TRAIL_POINTS.length - 1));
+      var tt = Math.random();
+      var ptA = G.TRAIL_POINTS[segIdx], ptB = G.TRAIL_POINTS[segIdx + 1];
+      var tx = ptA.x + (ptB.x - ptA.x) * tt + (Math.random() > 0.5 ? 1 : -1) * (2.5 + Math.random() * 1.5);
+      var tz = ptA.z + (ptB.z - ptA.z) * tt + (Math.random() - 0.5) * 2;
+      
+      var tcan = new THREE.Group();
+      tcan.add(mk(new THREE.CylinderGeometry(0.3, 0.25, 0.8, 8), tcanM, [0, 0.4, 0]));
+      tcan.add(mk(new THREE.TorusGeometry(0.32, 0.03, 4, 8), tcanM, [0, 0.8, 0], [Math.PI/2, 0, 0]));
+      tcan.position.set(tx, 0, tz);
+      sc.add(tcan);
+      tcans.push({x: tx, z: tz});
+    }
+
+    // Full Trashbags (exactly 2, near trashcans)
+    var tbagM = new THREE.MeshStandardMaterial({color:0x080808, roughness:0.9});
+    for(var i=0; i<2; i++){
+      var parentCan = tcans[i % tcans.length];
+      var tx = parentCan.x + (Math.random() > 0.5 ? 1 : -1) * (0.5 + Math.random() * 0.5);
+      var tz = parentCan.z + (Math.random() > 0.5 ? 1 : -1) * (0.5 + Math.random() * 0.5);
+      
+      var tbag = new THREE.Group();
+      tbag.add(mk(new THREE.SphereGeometry(0.4, 6, 6), tbagM, [0, 0.3, 0]));
+      tbag.add(mk(new THREE.ConeGeometry(0.15, 0.2, 4), tbagM, [0, 0.7, 0]));
+      tbag.position.set(tx, 0, tz);
+      tbag.rotation.y = Math.random() * Math.PI;
+      sc.add(tbag);
+    }
+
+    // Trees (tall trunks with small brown foliage)
+    var trM=new THREE.MeshStandardMaterial({color:0x0a0705,roughness:1});
+    var lvM=new THREE.MeshStandardMaterial({color:0x221105,roughness:0.95}); // Pure brown
     function spawnTree(tx, tz) {
       var th = 8 + Math.random() * 12;
       var tree = new THREE.Group();
       tree.add(mk(new THREE.CylinderGeometry(0.3,0.7,th,5),trM,[0,th/2,0]));
-      tree.add(mk(new THREE.SphereGeometry(3+Math.random()*3,5,5),lvM,[0,th-1,0]));
-      tree.add(mk(new THREE.SphereGeometry(2+Math.random()*2,4,4),lvM,[(Math.random()-0.5)*3,th-3,(Math.random()-0.5)*3]));
+      // Smaller foliage clusters (brown, sparse)
+      tree.add(mk(new THREE.SphereGeometry(0.8+Math.random()*0.8,5,5),lvM,[0,th-1,0]));
+      if(Math.random()>0.4) tree.add(mk(new THREE.SphereGeometry(0.5+Math.random()*0.5,4,4),lvM,[(Math.random()-0.5)*1.5,th-3,(Math.random()-0.5)*1.5]));
       tree.position.set(tx, 0, tz);
       tree.rotation.y = Math.random()*Math.PI;
       sc.add(tree);
@@ -300,20 +453,106 @@
     
     // Cluster beside buildings (but not overlapping)
     G.BLDGS.forEach(function(b) {
-      for(var j=0; j<5; j++) {
+      if(Math.random() > 0.5) { // Only half the buildings get a tree
         var tx = b.x + (Math.random()>0.5?1:-1) * (b.w/2 + 3 + Math.random()*5);
         var tz = b.z + (Math.random()-0.5)*8;
-        if (tooCloseToBuilding(tx, tz, 5)) continue;
-        spawnTree(tx, tz);
+        if (!tooCloseToBuilding(tx, tz, 5) && !tooCloseToTrail(tx, tz, 8)) {
+          spawnTree(tx, tz);
+        }
       }
     });
     // Add random edge trees (further from center, avoiding buildings)
-    for(var i=0;i<80;i++){
+    for(var i=0;i<5;i++){ // Reduced from 15 to 5
       var tx = (Math.random()>0.5 ? 1 : -1) * (12 + Math.random() * 15);
       var tz = 10 - Math.random() * 180;
       if (tooCloseToBuilding(tx, tz, 8)) continue;
-      if (tooCloseToTrail(tx, tz, 4)) continue;
+      if (tooCloseToTrail(tx, tz, 10)) continue; // Ensure strictly off the road
       spawnTree(tx, tz);
+    }
+
+    // Scattered trash left and right
+    var trashColors = [0xdddddd, 0xaaaaaa, 0x99aabb, 0xd0c0a0];
+    spawnExactly(25, function(tx, tz){
+      var tcol = trashColors[Math.floor(Math.random()*trashColors.length)];
+      var trashMat = new THREE.MeshStandardMaterial({color:tcol, roughness:1, side:THREE.DoubleSide});
+      var ts = 0.1 + Math.random()*0.15;
+      var trash = new THREE.Mesh(new THREE.PlaneGeometry(ts, ts*(1+Math.random())), trashMat);
+      trash.position.set(tx, 0.01, tz);
+      trash.rotation.x = -Math.PI/2 + (Math.random()-0.5)*0.1;
+      trash.rotation.z = Math.random()*Math.PI*2;
+      sc.add(trash);
+    });
+
+    // Fallen branches scattered on the ground
+    var branchM = new THREE.MeshStandardMaterial({color:0x120c06, roughness:1.0});
+    for(var bi=0; bi<40; bi++){
+      var bSegIdx = Math.floor(Math.random() * (G.TRAIL_POINTS.length - 1));
+      var btt = Math.random();
+      var bptA = G.TRAIL_POINTS[bSegIdx], bptB = G.TRAIL_POINTS[bSegIdx + 1];
+      var bx2 = bptA.x + (bptB.x - bptA.x) * btt + (Math.random() - 0.5) * 12;
+      var bz2 = bptA.z + (bptB.z - bptA.z) * btt + (Math.random() - 0.5) * 12;
+      if (tooCloseToBuilding(bx2, bz2, 4)) continue;
+      var bLen = 0.4 + Math.random() * 1.2;
+      var bThick = 0.02 + Math.random() * 0.04;
+      var branch = new THREE.Group();
+      // Main stick
+      branch.add(mk(new THREE.CylinderGeometry(bThick, bThick*0.6, bLen, 4), branchM, [0, bThick, 0]));
+      // Fork / offshoot on some
+      if(Math.random() > 0.5) {
+        var forkLen = bLen * 0.4;
+        var fork = mk(new THREE.CylinderGeometry(bThick*0.5, bThick*0.3, forkLen, 3), branchM, [bLen*0.2, bThick+0.02, 0]);
+        fork.rotation.z = 0.4 + Math.random()*0.6;
+        branch.add(fork);
+      }
+      branch.position.set(bx2, 0, bz2);
+      branch.rotation.y = Math.random() * Math.PI * 2;
+      branch.rotation.z = (Math.random()-0.5)*0.3; // Slightly tilted
+      // Lay flat on the ground
+      branch.rotation.x = Math.PI/2 + (Math.random()-0.5)*0.2;
+      sc.add(branch);
+    }
+
+    // Dead leaf clusters on the ground
+    var leafColors = [0x1a0e04, 0x15090a, 0x0d0804, 0x120a02];
+    for(var li=0; li<30; li++){
+      var lSegIdx = Math.floor(Math.random() * (G.TRAIL_POINTS.length - 1));
+      var ltt = Math.random();
+      var lptA = G.TRAIL_POINTS[lSegIdx], lptB = G.TRAIL_POINTS[lSegIdx + 1];
+      var lx = lptA.x + (lptB.x - lptA.x) * ltt + (Math.random() - 0.5) * 8;
+      var lz = lptA.z + (lptB.z - lptA.z) * ltt + (Math.random() - 0.5) * 8;
+      if (tooCloseToBuilding(lx, lz, 3)) continue;
+      var leafCluster = new THREE.Group();
+      var numLeaves = 3 + Math.floor(Math.random()*5);
+      for(var lk=0; lk<numLeaves; lk++){
+        var lCol = leafColors[Math.floor(Math.random()*leafColors.length)];
+        var leafMat = new THREE.MeshStandardMaterial({color:lCol, roughness:1, side:THREE.DoubleSide});
+        var leafSize = 0.06 + Math.random()*0.1;
+        var leaf = new THREE.Mesh(new THREE.PlaneGeometry(leafSize, leafSize*1.5), leafMat);
+        leaf.position.set((Math.random()-0.5)*0.4, 0.005, (Math.random()-0.5)*0.4);
+        leaf.rotation.x = -Math.PI/2 + (Math.random()-0.5)*0.3;
+        leaf.rotation.z = Math.random()*Math.PI*2;
+        leafCluster.add(leaf);
+      }
+      leafCluster.position.set(lx, 0, lz);
+      sc.add(leafCluster);
+    }
+
+    // Fallen logs (larger ground obstacles)
+    var logM = new THREE.MeshStandardMaterial({color:0x0e0906, roughness:0.95});
+    for(var fli=0; fli<8; fli++){
+      var flSegIdx = Math.floor(Math.random() * (G.TRAIL_POINTS.length - 1));
+      var fltt = Math.random();
+      var flA = G.TRAIL_POINTS[flSegIdx], flB = G.TRAIL_POINTS[flSegIdx + 1];
+      var flx = flA.x + (flB.x - flA.x) * fltt + (Math.random()-0.5) * 14;
+      var flz = flA.z + (flB.z - flA.z) * fltt + (Math.random()-0.5) * 14;
+      if (tooCloseToBuilding(flx, flz, 6)) continue;
+      if (distToTrail(flx, flz) < 3) continue; // Don't block the path
+      var logLen = 1.5 + Math.random()*2.5;
+      var logRad = 0.12 + Math.random()*0.15;
+      var log = mk(new THREE.CylinderGeometry(logRad, logRad*1.1, logLen, 6), logM, [flx, logRad, flz]);
+      log.rotation.z = Math.PI/2; // Lay on side
+      log.rotation.y = Math.random()*Math.PI;
+      sc.add(log);
     }
 
     // Mist/Dust Particles (replaces bright embers)
@@ -379,7 +618,7 @@
     for(var y=1.5;y<4;y+=0.8){
       sc.add(mk(new THREE.BoxGeometry(3,0.06,0.5),new THREE.MeshStandardMaterial({color:0x3a2518}),[0,y,-3.8]));
       for(var x=-1;x<=1;x+=0.5){
-        var item=new THREE.Mesh(new THREE.CylinderGeometry(0.08,0.08,0.25,8),new THREE.MeshStandardMaterial({color:Math.random()>0.5?0x338844:0x884433}));
+        var item=new THREE.Mesh(new THREE.CylinderGeometry(0.08,0.08,0.25,8),new THREE.MeshStandardMaterial({color:Math.random()>0.5?0x553311:0x884433}));
         item.position.set(x,y+0.18,-3.7); sc.add(item);
       }
     }
@@ -387,6 +626,8 @@
     sc.add(mk(new THREE.SphereGeometry(0.06,8,8),new THREE.MeshBasicMaterial({color:0xffddaa}),[0,4.5,0]));
     var bl=new THREE.PointLight(0xffddaa,0.8,6); bl.position.set(0,4.3,0); sc.add(bl);
     sc.userData.bulb=bl;
+    sc.add(new THREE.AmbientLight(0x1a1510,0.2));
+
     sc.add(new THREE.AmbientLight(0x1a1510,0.2));
     return sc;
   };

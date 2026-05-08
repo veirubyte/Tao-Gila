@@ -60,9 +60,9 @@
     var dM=new THREE.Mesh(new THREE.SphereGeometry(1.5,12,12),new THREE.MeshBasicMaterial({color:0x8899bb}));
     dM.position.set(-3,3,-6); winG.add(dM);
     for(var i=0;i<3;i++){
-      var tr=new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.5,6,5),new THREE.MeshStandardMaterial({color:0x030503}));
+      var tr=new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.5,6,5),new THREE.MeshStandardMaterial({color:0x0a0705}));
       tr.position.set((Math.random()-0.5)*8,-2,-4-Math.random()*2);
-      var lv=new THREE.Mesh(new THREE.SphereGeometry(2,5,5),new THREE.MeshStandardMaterial({color:0x020a03}));
+      var lv=new THREE.Mesh(new THREE.SphereGeometry(2,5,5),new THREE.MeshStandardMaterial({color:0x1a0e08}));
       lv.position.set(tr.position.x,1.5,tr.position.z); winG.add(tr); winG.add(lv);
     }
     winG.position.set(-5.9,2.5,0); winG.rotation.y=Math.PI/2; sc.add(winG);
@@ -160,25 +160,70 @@
       bk.position.set(-0.6,0.8+i*0.035,-0.3); bk.rotation.y=(Math.random()-0.5)*0.4; sc.add(bk);
     }
 
-    // 12. Bed (Papag with Kulambo)
+    // 12. Bed (Papag with Kulambo) — Improved
     var bedG=new THREE.Group(); 
     var bdM=new THREE.MeshStandardMaterial({color:0x3a2518,roughness:0.9}); // darker bamboo wood
-    // Frame
-    bedG.add(mk(new THREE.BoxGeometry(1.8,0.2,2.2),bdM,[0,0.4,0])); 
-    // 4 Posts
-    var postGeo=new THREE.CylinderGeometry(0.03,0.03,2.4,8);
-    [[-0.8,1.2,-1.0],[0.8,1.2,-1.0],[-0.8,1.2,1.0],[0.8,1.2,1.0]].forEach(function(p){
-      bedG.add(mk(postGeo,bdM,p));
+    // Frame — thicker, more solid
+    bedG.add(mk(new THREE.BoxGeometry(1.8,0.25,2.2),bdM,[0,0.38,0])); 
+    // Slats under frame
+    for(var si=0;si<5;si++){
+      bedG.add(mk(new THREE.BoxGeometry(1.7,0.03,0.12),new THREE.MeshStandardMaterial({color:0x2e1d10,roughness:0.95}),[0,0.27,-0.8+si*0.4]));
+    }
+    // 4 Posts — slightly tilted for age
+    var postGeo=new THREE.CylinderGeometry(0.04,0.05,2.4,8);
+    var postPositions=[[-0.8,1.2,-1.0],[0.8,1.2,-1.0],[-0.8,1.2,1.0],[0.8,1.2,1.0]];
+    postPositions.forEach(function(p,idx){
+      var post=mk(postGeo,bdM,p);
+      post.rotation.x=(Math.random()-0.5)*0.04;
+      post.rotation.z=(Math.random()-0.5)*0.04;
+      bedG.add(post);
     });
     // Top rails
-    bedG.add(mk(new THREE.CylinderGeometry(0.02,0.02,1.6,8),bdM,[0,2.4,-1.0],[0,0,Math.PI/2]));
-    bedG.add(mk(new THREE.CylinderGeometry(0.02,0.02,1.6,8),bdM,[0,2.4,1.0],[0,0,Math.PI/2]));
-    bedG.add(mk(new THREE.CylinderGeometry(0.02,0.02,2.0,8),bdM,[-0.8,2.4,0],[Math.PI/2,0,0]));
-    bedG.add(mk(new THREE.CylinderGeometry(0.02,0.02,2.0,8),bdM,[0.8,2.4,0],[Math.PI/2,0,0]));
-    // Mattress / Banig on top of papag
-    bedG.add(mk(new THREE.BoxGeometry(1.7,0.05,2.1),new THREE.MeshStandardMaterial({color:0x554433,roughness:0.95}),[0,0.52,0])); 
-    // Pillow
-    bedG.add(mk(new THREE.BoxGeometry(0.4,0.1,1.2),new THREE.MeshStandardMaterial({color:0xaaaaaa,roughness:0.9}),[0.5,0.6,-0.2])); 
+    bedG.add(mk(new THREE.CylinderGeometry(0.025,0.025,1.6,8),bdM,[0,2.4,-1.0],[0,0,Math.PI/2]));
+    bedG.add(mk(new THREE.CylinderGeometry(0.025,0.025,1.6,8),bdM,[0,2.4,1.0],[0,0,Math.PI/2]));
+    bedG.add(mk(new THREE.CylinderGeometry(0.025,0.025,2.0,8),bdM,[-0.8,2.4,0],[Math.PI/2,0,0]));
+    bedG.add(mk(new THREE.CylinderGeometry(0.025,0.025,2.0,8),bdM,[0.8,2.4,0],[Math.PI/2,0,0]));
+    // Cross-beams between posts at mid-height
+    bedG.add(mk(new THREE.CylinderGeometry(0.015,0.015,2.06,6),bdM,[-0.8,1.5,0],[Math.PI/2,0,0]));
+    bedG.add(mk(new THREE.CylinderGeometry(0.015,0.015,2.06,6),bdM,[0.8,1.5,0],[Math.PI/2,0,0]));
+    // Headboard panel
+    bedG.add(mk(new THREE.BoxGeometry(1.5,0.6,0.04),new THREE.MeshStandardMaterial({color:0x2a1a0e,roughness:0.92}),[0,0.8,-0.98]));
+    // Woven Banig (canvas texture) on top of papag
+    var banigC=document.createElement('canvas'); banigC.width=256; banigC.height=256;
+    var bCtx=banigC.getContext('2d');
+    bCtx.fillStyle='#4a3620'; bCtx.fillRect(0,0,256,256);
+    // Weave pattern
+    for(var wy=0;wy<256;wy+=6){
+      for(var wx=0;wx<256;wx+=6){
+        var isEven=(Math.floor(wx/6)+Math.floor(wy/6))%2===0;
+        bCtx.fillStyle=isEven?'#5a4228':'#3a2a18';
+        bCtx.fillRect(wx,wy,5,5);
+      }
+    }
+    // Border stripe
+    bCtx.strokeStyle='#6a4a2a'; bCtx.lineWidth=4;
+    bCtx.strokeRect(8,8,240,240);
+    bCtx.strokeStyle='#2a1a0a'; bCtx.lineWidth=2;
+    bCtx.strokeRect(14,14,228,228);
+    var banigTex=new THREE.CanvasTexture(banigC);
+    bedG.add(mk(new THREE.BoxGeometry(1.7,0.04,2.1),new THREE.MeshStandardMaterial({map:banigTex,roughness:0.95}),[0,0.52,0])); 
+    // Rounded Pillow (squashed sphere)
+    var pillowGeo=new THREE.SphereGeometry(0.25,12,8);
+    pillowGeo.scale(1.8,0.4,1.0);
+    var pillow=new THREE.Mesh(pillowGeo,new THREE.MeshStandardMaterial({color:0x999088,roughness:0.92}));
+    pillow.position.set(0,0.6,-0.65);
+    bedG.add(pillow);
+    // Crumpled blanket/sheet draped over part of mattress
+    var blanketGeo=new THREE.PlaneGeometry(1.4,1.2,12,8);
+    var bArr=blanketGeo.attributes.position.array;
+    for(var bi=0;bi<bArr.length;bi+=3){
+      bArr[bi+2]+=Math.sin(bArr[bi]*5)*0.03+Math.cos(bArr[bi+1]*7)*0.02+(Math.random()-0.5)*0.015;
+    }
+    blanketGeo.computeVertexNormals();
+    var blanket=new THREE.Mesh(blanketGeo,new THREE.MeshStandardMaterial({color:0x443328,roughness:0.95,side:THREE.DoubleSide}));
+    blanket.rotation.x=-Math.PI/2+0.05;
+    blanket.position.set(0.1,0.56,0.3);
+    bedG.add(blanket);
     // Kulambo (Mosquito net)
     var kulM=new THREE.MeshBasicMaterial({color:0xeeeeee, transparent:true, opacity:0.12, side:THREE.DoubleSide});
     var kulambo = mk(new THREE.BoxGeometry(1.68, 1.9, 2.08), kulM, [0, 1.45, 0]);

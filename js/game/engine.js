@@ -41,6 +41,7 @@
   var btnHeads, btnTails;
   var mapUI, mapAcquiredUI, btnContinueMap;
   var dodgeUI, dodgeTiles, dodgeTimerBar, dodgeTimerText;
+  var storePortrait;
 
   function $(id) { return document.getElementById(id); }
   function cacheDom() {
@@ -60,6 +61,7 @@
     btnHeads=$('btn-heads'); btnTails=$('btn-tails');
     mapUI=$('map-ui'); mapAcquiredUI=$('map-acquired-ui'); btnContinueMap=$('btn-continue-map');
     dodgeUI=$('dodge-ui'); dodgeTiles=$('dodge-tiles'); dodgeTimerBar=$('dodge-timer-bar'); dodgeTimerText=$('dodge-timer-text');
+    storePortrait=$('store-npc-portrait');
   }
 
   /* ---------- AUDIO ---------- */
@@ -179,7 +181,7 @@
   /* ---------- MONSTERS ---------- */
   var MON = {
     tikbalang:{id:'tikbalang',name:'Tikbalang',hp:2,img:'assets/monsters/tikbalang.png',loc:'Bahay ni Mang Teban',
-      open:"Ha! Another lost soul. You think a coin can stop ME?",
+      open:"Ha! Another lost soul. You think anything can stop ME? Nothing can stop me!",
       dmg:["Ngh--! Lucky throw...","You dare wound me?!"],
       taunt:["Wrong! The coin knows you're weak.","Pathetic.","Hah! Even fate is against you."],
       death:"No... impossible... The key is yours. But the others won't fall so easily.",color:0x8b0000},
@@ -240,6 +242,7 @@
     get hasCharm(){return hasCharm;}, set hasCharm(v){hasCharm=v;},
     get hasCoin(){return hasCoin;}, set hasCoin(v){hasCoin=v;},
     get hasMap(){return hasMap;}, set hasMap(v){hasMap=v;},
+    get playerName(){ return sessionStorage.getItem('taoGilaPlayerName') || 'Wanderer'; },
     get curMonster(){return curMonster;}, set curMonster(v){curMonster=v;},
     get monsterHP(){return monsterHP;}, set monsterHP(v){monsterHP=v;},
     get trans(){return trans;}, set trans(v){trans=v;},
@@ -294,6 +297,7 @@
     btnHeads:function(){return btnHeads;}, btnTails:function(){return btnTails;},
     mapUI:function(){return mapUI;}, mapAcquiredUI:function(){return mapAcquiredUI;}, btnContinueMap:function(){return btnContinueMap;},
     dodgeUI:function(){return dodgeUI;}, dodgeTiles:function(){return dodgeTiles;}, dodgeTimerBar:function(){return dodgeTimerBar;}, dodgeTimerText:function(){return dodgeTimerText;},
+    storePortrait:function(){return storePortrait;},
     // Functions
     ac:ac, unlockAudio:unlockAudio, snd:snd, setAmbient:setAmbient,
     typeWrite:typeWrite, updateHUD:updateHUD, showHUD:showHUD, takeDmg:takeDmg, heal:heal,

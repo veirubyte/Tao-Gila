@@ -349,6 +349,11 @@ The Diwata is the **final boss**. She has:
 - [x] **Fix: movePaperAside** — Resolved functional issue and refined 3D note aesthetic
 - [x] **Fix: Door Navigation** — Corrected door coordinates to make it reachable
 - [x] **Fix: Button Interactivity** — Added X key support and improved mouse click reliability
+- [x] **Fix: Battle Coin Clipping** — Reduced bounce amplitude and widened camera FOV to prevent coin from being cut off at top
+- [x] **Fix: Coin Result Hold** — Coin now freezes for 1.5s after landing so player can see the result
+- [x] **Fix: Wake-up Camera Direction** — Fixed atan2 calculation so player faces the table after sitting up
+- [x] **Fix: Store NPC** — Added Aling Nena 3D figure behind the store counter
+- [x] **Fix: Tikbalang Dialogue** — Changed opening line to "Nothing can stop me!" (removed coin reference)
 - [x] **Code Cleanup** — Removed dead `doorSign` references and improved DOM caching
 
 ### 🔲 In Progress

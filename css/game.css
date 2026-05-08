@@ -131,14 +131,39 @@ html, body { width:100%; height:100%; overflow:hidden; background:#000; user-sel
 /* Store UI */
 #store-ui { position:absolute; inset:0; z-index:15; pointer-events:none; transition:opacity .6s ease }
 #store-ui.hidden { display:none !important }
-#store-dialogue { position:absolute; bottom:22%; left:50%; transform:translateX(-50%); width:80%; max-width:700px; min-height:60px; padding:15px 25px; background:rgba(0,0,0,.8); border:1px solid rgba(255,180,80,.2); border-left:3px solid var(--amber); font-family:var(--mono); font-size:clamp(.8rem,1.3vw,1rem); line-height:1.6; color:#ccc; pointer-events:auto }
+#store-npc-portrait {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  height: 90vh;
+  z-index: 5;
+  filter: drop-shadow(0 0 30px rgba(255, 170, 51, 0.2));
+  animation: portraitIn 1.2s var(--ease) forwards;
+  pointer-events: none;
+}
+@keyframes portraitIn {
+  from { opacity: 0; transform: translate(-50%, 20px) scale(0.95); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+#store-dialogue { position:absolute; bottom:35%; left:50%; transform:translateX(-50%); width:80%; max-width:700px; min-height:60px; padding:15px 25px; background:rgba(0,0,0,.8); border:1px solid rgba(255,180,80,.2); border-left:3px solid var(--amber); font-family:var(--mono); font-size:clamp(.8rem,1.3vw,1rem); line-height:1.6; color:#ccc; pointer-events:auto; z-index: 10; }
 .npc-label { font-family:var(--pixel); font-size:8px; color:var(--amber); letter-spacing:2px; margin-bottom:8px; text-shadow:0 0 8px rgba(212,165,116,.5) }
-#store-menu { position:absolute; bottom:6%; left:50%; transform:translateX(-50%); display:flex; flex-direction:column; gap:10px; pointer-events:auto }
+#store-menu { position:absolute; bottom:6%; left:50%; transform:translateX(-50%); display:flex; flex-direction:column; gap:10px; pointer-events:auto; z-index: 10; }
 #store-menu.hidden { display:none }
 .store-btn { padding:10px 25px; background:rgba(0,0,0,.6); border:1px solid rgba(212,165,116,.3); color:var(--bone); font-family:var(--mono); font-size:.9rem; cursor:pointer; transition:all .3s; text-align:left; min-width:280px }
 .store-btn:hover { border-color:var(--amber); background:rgba(212,165,116,.1); box-shadow:0 0 15px rgba(212,165,116,.2) }
 .store-btn:disabled { opacity:.3; cursor:not-allowed }
 .cost { opacity:.6; font-size:.8rem }
+
+/* Map Parchment */
+.map-parchment {
+  padding: 20px;
+  width: 700px;
+  max-width: 92%;
+  text-align: center;
+  font-family: var(--title);
+  background: transparent;
+  position: relative;
+}
 
 /* Ending UI */
 #ending-ui { position:absolute; inset:0; z-index:15; display:flex; flex-direction:column; align-items:center; justify-content:center; transition:opacity .6s ease }

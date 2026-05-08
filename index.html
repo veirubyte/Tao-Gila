@@ -42,6 +42,11 @@
                 <div class="message-container" id="message-container" style="opacity: 0; transition: opacity 0.5s;">
                     <span id="typed-message"></span><span class="cursor" id="message-cursor">_</span>
                 </div>
+                <div class="name-input-container hidden" id="name-input-container">
+                    <p class="name-prompt">What is your name?</p>
+                    <input type="text" id="player-name-input" maxlength="20" autocomplete="off" spellcheck="false" placeholder="Enter your name..." />
+                    <button id="name-submit-btn">Confirm</button>
+                </div>
             </div>
             <div class="proceed-prompt hidden" id="turn-on-prompt" style="pointer-events: none;">Press the top button to turn on</div>
             <div class="proceed-prompt hidden" id="proceed-prompt">Click anywhere to proceed</div>

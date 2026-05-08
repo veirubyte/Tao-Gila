@@ -57,7 +57,9 @@ function startAwakening(){
           
           var ep=new THREE.Vector3(3.5, G.EYE, 3.5);
           G.cam.position.lerpVectors(G.camAnim.sp,ep,easeT);
-          G.yaw = G.camAnim.sy + (-Math.PI/4 - G.camAnim.sy)*easeT; // Look toward center
+          // Face toward table from bed position
+          var toTable = Math.atan2(ep.x - G.TBL.x, ep.z - G.TBL.z);
+          G.yaw = G.camAnim.sy + (toTable - G.camAnim.sy)*easeT;
           G.pitch = G.camAnim.spitch + (0 - G.camAnim.spitch)*easeT;
           
           // Apply rotation directly during interval since applyCam() skips when animating
@@ -324,11 +326,12 @@ function initUICoin(){
 }
 
 var batCoinScene, batCoinRen, batCoinCam, batCoinMesh, batCoinGroup;
+var coinHoldTime = 0;
 function initBattleCoin(){
   var wrap = document.getElementById('battle-coin-wrap'); if(!wrap) return;
   if(!batCoinRen){
     batCoinScene = new THREE.Scene();
-    batCoinCam = new THREE.PerspectiveCamera(45, 1, 0.1, 10);
+    batCoinCam = new THREE.PerspectiveCamera(55, 1, 0.1, 10);
     batCoinCam.position.z = 6;
     batCoinRen = new THREE.WebGLRenderer({alpha:true, antialias:true});
     batCoinRen.setSize(300, 300); batCoinRen.setPixelRatio(window.devicePixelRatio);
@@ -358,6 +361,7 @@ function initBattleCoin(){
   batCoinGroup.rotation.set(0,0,0);
   batCoinGroup.position.y = 0;
   batCoinMesh.rotation.x = Math.PI/2;
+  coinHoldTime = 0;
 }
 function hideBattleCoin(){
   var wrap = document.getElementById('battle-coin-wrap');
@@ -447,13 +451,13 @@ function startBattle(mid){
     if (G.firstBattle !== undefined) initBattleCoin();
     G.monImg().src=mon.img; G.monName().textContent=mon.name;
     updateMonHP();
-    G.typeWrite(G.batText(),mon.open,30,function(){
+    G.typeWrite(G.batText(),mon.name+": "+mon.open,30,function(){
       if (G.firstBattle === undefined) {
         G.firstBattle = false;
         setTimeout(function(){
-          G.typeWrite(G.batText(), "How can I fight such a monster...", 40, function() {
+          G.typeWrite(G.batText(), G.playerName+": How can I fight such a monster...", 40, function() {
             setTimeout(function(){
-              G.typeWrite(G.batText(), "Oh... the coin I picked up earlier is glowing.", 40, function() {
+              G.typeWrite(G.batText(), G.playerName+": Oh... the coin I picked up earlier is glowing.", 40, function() {
                 setTimeout(function(){
                   G.typeWrite(G.batText(), "[Press Space to take out the coin]", 20, function() {
                     G.waitingForCoin = true;
@@ -501,57 +505,23 @@ function makeChoice(choice){
   if(!G.battleActive||G.trans)return;
   G.battleActive=false; hide(G.batChoices()); snd('flip');
   G.coinFlipping=true; G.coinVel=0.4+Math.random()*0.2; G.coinAngle=0; G.coinPhase=0;
-  // Determine result
-  var mon=G.curMonster;
-  var isEdge=mon.isBoss&&G.turnCount>0&&Math.random()<0.15;
-  var actual=Math.random()<0.5?'heads':'tails';
-  var correct=!isEdge&&(choice===actual);
-  G.coinResult=isEdge?'edge':correct?'correct':'wrong';
-  G.coinCB=function(){
-    G.coinFlipping=false;
-    // Flash result
-    G.batResult().textContent=isEdge?'EDGE!':correct?'HIT!':'MISS!';
-    G.batResult().className=G.coinResult;
-    show(G.batResult());
-    snd(correct?'correct':isEdge?'glitch':'wrong');
-    if(correct)G.monImg().classList.add('hit');
-    setTimeout(function(){
-      hide(G.batResult()); G.monImg().classList.remove('hit');
-      G.turnCount++;
-      if(correct){
-        G.monsterHP--;updateMonHP();
-        if(G.monsterHP<=0){
-          G.typeWrite(G.batText(),mon.death,30,function(){
-            setTimeout(function(){winBattle();},1500);
-          });
-        } else {
-          G.typeWrite(G.batText(),mon.dmg[Math.min(G.turnCount-1,mon.dmg.length-1)],30,function(){
-            G.battleActive=true;show(G.batChoices());
-          });
-        }
-      } else if(isEdge){
-        G.typeWrite(G.batText(),mon.edge||"The coin spins on its edge!",30,function(){
-          G.battleActive=true;show(G.batChoices());
-        });
-      } else {
-        startDodgeGame();
-      }
-    },1200);
-  };
+  // Store the player's choice and monster info — result is determined when the coin lands
+  G.coinChoice=choice;
+  G.coinIsEdge=G.curMonster.isBoss&&G.turnCount>0&&Math.random()<0.15;
 }
 
 /* ---- DODGE MINI-GAME ---- */
 function startDodgeGame() {
-  G.dodgeActive = true; G.dodgeTimer = 3.5;
-  var chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
-  var seq = [];
-  while(seq.length < 5) {
-    var c = chars[Math.floor(Math.random()*chars.length)];
-    if(seq.indexOf(c)===-1) seq.push(c);
-  }
-  seq.sort(); G.dodgeTarget = [].concat(seq);
+  G.dodgeActive = true; G.dodgeTimer = 8.5;
+  // Numbers 1-6 always, player must click in ascending order
+  var seq = [1, 2, 3, 4, 5, 6];
+  G.dodgeTarget = [].concat(seq);
   var scramble = [].concat(seq);
-  scramble.sort(function(){return Math.random()-0.5;});
+  // Fisher-Yates shuffle
+  for (var si = scramble.length - 1; si > 0; si--) {
+    var sj = Math.floor(Math.random() * (si + 1));
+    var tmp = scramble[si]; scramble[si] = scramble[sj]; scramble[sj] = tmp;
+  }
   G.dodgeSequence = scramble;
 
   var container = G.dodgeTiles(); container.innerHTML = '';
@@ -574,7 +544,7 @@ function startDodgeGame() {
 }
 function dodgeSuccess() {
   G.dodgeActive = false; hide(G.dodgeUI()); snd('correct');
-  G.typeWrite(G.batText(), "Dodged! The beast misses you.", 30, function(){
+  G.typeWrite(G.batText(), G.playerName+": Dodged! The beast misses.", 30, function(){
     G.battleActive=true; show(G.batChoices());
   });
 }
@@ -583,7 +553,7 @@ function dodgeFail() {
   G.dodgeActive = false; hide(G.dodgeUI()); snd('wrong');
   var mon = G.curMonster; var dead=G.takeDmg(1);
   if(dead){playerDeath();return;}
-  G.typeWrite(G.batText(), mon.taunt[Math.min(G.turnCount-1,mon.taunt.length-1)], 30, function(){
+  G.typeWrite(G.batText(), mon.name+": "+mon.taunt[Math.min(G.turnCount-1,mon.taunt.length-1)], 30, function(){
     G.battleActive=true; show(G.batChoices());
   });
 }
@@ -643,7 +613,7 @@ function openStore(){
   toggleWhisper(false);
   setTimeout(function(){
     G.curScene=G.sceneStore; G.cam.position.set(0,G.EYE,2); G.yaw=0; G.pitch=0;
-    G.state=S.STORE; hide(G.pBldg()); show(G.storeUI());
+    G.state=S.STORE; hide(G.pBldg()); show(G.storeUI()); show(G.storePortrait());
     G.typeWrite(G.storeText(),"Anak, you look tired. Let me help you before you go back out there.",30,function(){
       show(G.storeMenu());
     });
@@ -662,7 +632,7 @@ function storeBuyCharm(){
   G.typeWrite(G.storeText(),"This charm will save you once. Use it wisely.",30,function(){show(G.storeMenu());});
 }
 function leaveStore(){
-  G.storeUsed=true; hide(G.storeUI()); hide(G.storeMenu()); G.trans=true;
+  G.storeUsed=true; hide(G.storeUI()); hide(G.storePortrait()); hide(G.storeMenu()); G.trans=true;
   G.fadeOv().classList.add('active');
   setTimeout(function(){
     G.curScene=G.sceneTown;
@@ -721,15 +691,87 @@ function updateBattle(){
   if(G.coinFlipping){
     G.coinAngle+=G.coinVel; G.coinVel*=0.985; G.coinPhase+=0.016;
     cg.rotation.x=G.coinAngle;
-    cg.position.y=2+Math.sin(G.coinPhase*3)*0.5*(1-G.coinPhase*0.3);
+    cg.position.y=1.0+Math.sin(G.coinPhase*3)*0.4*(1-G.coinPhase*0.3);
     if(G.coinVel<0.02){
       G.coinFlipping=false;
-      cg.rotation.x=G.coinResult==='correct'?0:Math.PI;
-      if(G.coinResult==='edge') cg.rotation.x=Math.PI/2;
+      // Snap coin to the nearest flat face based on where it naturally landed
+      var rawAngle = G.coinAngle % (Math.PI*2);
+      if(rawAngle < 0) rawAngle += Math.PI*2;
+      
+      var isEdge = G.coinIsEdge;
+      var actual, correct;
+      
+      if(isEdge) {
+        // Boss edge: force coin on edge
+        cg.rotation.x = Math.PI/2;
+        actual = 'edge';
+        correct = false;
+        G.coinResult = 'edge';
+      } else {
+        // Read the natural landing: front hemisphere = heads, back hemisphere = tails
+        // rawAngle near 0 or 2*PI = heads face showing, near PI = tails face showing
+        if(rawAngle < Math.PI/2 || rawAngle > Math.PI*3/2) {
+          // Coin naturally landed closer to heads — snap to exact heads
+          cg.rotation.x = 0;
+          actual = 'heads';
+        } else {
+          // Coin naturally landed closer to tails — snap to exact tails
+          cg.rotation.x = Math.PI;
+          actual = 'tails';
+        }
+        correct = (G.coinChoice === actual);
+        G.coinResult = correct ? 'correct' : 'wrong';
+      }
+      
+      cg.rotation.y=0; cg.rotation.z=0;
+      cg.position.y=0;
+      coinHoldTime=1.5; // Hold for 1.5 seconds to show result
+      
+      // Set up the callback with the now-determined result
+      var mon = G.curMonster;
+      G.coinCB = function(){
+        // Flash result
+        G.batResult().textContent = isEdge ? 'EDGE!' : correct ? 'HIT!' : 'MISS!';
+        G.batResult().className = G.coinResult;
+        show(G.batResult());
+        snd(correct ? 'correct' : isEdge ? 'glitch' : 'wrong');
+        if(correct) G.monImg().classList.add('hit');
+        setTimeout(function(){
+          hide(G.batResult()); G.monImg().classList.remove('hit');
+          G.turnCount++;
+          if(correct){
+            G.monsterHP--; updateMonHP();
+            if(G.monsterHP<=0){
+              G.typeWrite(G.batText(), mon.name+": "+mon.death, 30, function(){
+                setTimeout(function(){ winBattle(); }, 1500);
+              });
+            } else {
+              G.typeWrite(G.batText(), mon.name+": "+mon.dmg[Math.min(G.turnCount-1,mon.dmg.length-1)], 30, function(){
+                G.battleActive=true; show(G.batChoices());
+              });
+            }
+          } else if(isEdge){
+            G.typeWrite(G.batText(), mon.name+": "+(mon.edge||"The coin spins on its edge!"), 30, function(){
+              G.battleActive=true; show(G.batChoices());
+            });
+          } else {
+            startDodgeGame();
+          }
+        }, 1200);
+      };
+    }
+  } else if(coinHoldTime>0){
+    // Coin is frozen showing result — count down
+    coinHoldTime-=0.016;
+    if(coinHoldTime<=0){
+      coinHoldTime=0;
       if(G.coinCB){var cb=G.coinCB;G.coinCB=null;cb();}
     }
   } else {
-    cg.rotation.y+=0.01; cg.position.y=Math.sin(Date.now()*0.002)*0.1;
+    // Keep coin facing flat toward the player — only bob vertically, no Y spin
+    cg.rotation.set(0, 0, 0);
+    batCoinMesh.rotation.x = Math.PI/2;
+    cg.position.y=Math.sin(Date.now()*0.002)*0.1;
   }
   if(batCoinRen) batCoinRen.render(batCoinScene, batCoinCam);
 }
@@ -753,6 +795,8 @@ function bind(){
         if(pu&&!pu.classList.contains('hidden')){pickupCoin();return;}
         var ca=document.getElementById('coin-acquired-ui');
         if(ca&&!ca.classList.contains('hidden')){closeAcquiredUI();return;}
+        var ma=document.getElementById('map-acquired-ui');
+        if(ma&&!ma.classList.contains('hidden')){closeMapAcquired();return;}
       }
     }
     if((e.key==='m'||e.key==='M') && G.hasMap && (G.state===S.TOWN_WALK||G.state===S.TOWN_NEAR)){
@@ -818,7 +862,7 @@ function loop(){
   updateBedroom(); updateTown(); updateBattle();
   if(G.dodgeActive) {
     G.dodgeTimer -= 0.016;
-    if(G.dodgeTimerBar()) G.dodgeTimerBar().style.width = Math.max(0, (G.dodgeTimer/3.5)*100) + '%';
+    if(G.dodgeTimerBar()) G.dodgeTimerBar().style.width = Math.max(0, (G.dodgeTimer/8.5)*100) + '%';
     if(G.dodgeTimer <= 0) dodgeFail();
   }
   if(G.curScene&&G.cam&&G.ren)G.ren.render(G.curScene,G.cam);
@@ -846,73 +890,201 @@ function drawMap() {
   var w = canvas.width;
   var h = canvas.height;
   
+  // === PARCHMENT BACKGROUND ===
   var grad = ctx.createLinearGradient(0,0,w,h);
-  grad.addColorStop(0,'#d4c9a8'); grad.addColorStop(0.5,'#c4b898'); grad.addColorStop(1,'#b8a880');
+  grad.addColorStop(0,'#c4a97d'); grad.addColorStop(0.3,'#b89b6a');
+  grad.addColorStop(0.6,'#a88b5e'); grad.addColorStop(1,'#9a7d52');
   ctx.fillStyle = grad;
   ctx.fillRect(0,0,w,h);
   
-  ctx.strokeStyle = 'rgba(0,0,0,0.1)';
-  ctx.lineWidth = 1;
-  for(var i=0; i<w; i+=40) { ctx.beginPath(); ctx.moveTo(i,0); ctx.lineTo(i,h); ctx.stroke(); }
-  for(var i=0; i<h; i+=40) { ctx.beginPath(); ctx.moveTo(0,i); ctx.lineTo(w,i); ctx.stroke(); }
-
-  function mX(x) { return 300 + x * 10; }
-  function mY(z) { return 100 + (10 - z) * 3; }
-
-  if (G.TRAIL_POINTS) {
+  // Noise speckling for dust/dirt
+  for(var sp=0;sp<800;sp++){
+    var sx=Math.random()*w, sy=Math.random()*h;
+    ctx.fillStyle='rgba('+(60+Math.floor(Math.random()*40))+','+(40+Math.floor(Math.random()*30))+','+(20+Math.floor(Math.random()*20))+','+(0.05+Math.random()*0.1)+')';
+    ctx.fillRect(sx,sy,1+Math.random()*2,1+Math.random()*2);
+  }
+  
+  // Water stains
+  ctx.globalAlpha=0.08;
+  for(var ws=0;ws<8;ws++){
+    ctx.fillStyle='#7a6040';
     ctx.beginPath();
-    ctx.strokeStyle = 'rgba(92, 26, 6, 0.4)';
-    ctx.lineWidth = 10;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    var pts = G.TRAIL_POINTS;
-    ctx.moveTo(mX(pts[0].x), mY(pts[0].z));
-    for(var j=1; j<pts.length; j++) {
-      ctx.lineTo(mX(pts[j].x), mY(pts[j].z));
-    }
+    ctx.arc(Math.random()*w,Math.random()*h,30+Math.random()*60,0,Math.PI*2);
+    ctx.fill();
+  }
+  ctx.globalAlpha=1.0;
+  
+  // Crease lines
+  ctx.strokeStyle='rgba(80,60,30,0.12)'; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.moveTo(0,h*0.33); ctx.lineTo(w,h*0.33); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0,h*0.66); ctx.lineTo(w,h*0.66); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(w*0.5,0); ctx.lineTo(w*0.5,h); ctx.stroke();
+  
+  // Burnt/dark edges
+  var edgeGrad;
+  // Top
+  edgeGrad=ctx.createLinearGradient(0,0,0,60);
+  edgeGrad.addColorStop(0,'rgba(20,10,0,0.6)'); edgeGrad.addColorStop(1,'rgba(20,10,0,0)');
+  ctx.fillStyle=edgeGrad; ctx.fillRect(0,0,w,60);
+  // Bottom
+  edgeGrad=ctx.createLinearGradient(0,h-60,0,h);
+  edgeGrad.addColorStop(0,'rgba(20,10,0,0)'); edgeGrad.addColorStop(1,'rgba(20,10,0,0.6)');
+  ctx.fillStyle=edgeGrad; ctx.fillRect(0,h-60,w,60);
+  // Left
+  edgeGrad=ctx.createLinearGradient(0,0,60,0);
+  edgeGrad.addColorStop(0,'rgba(20,10,0,0.5)'); edgeGrad.addColorStop(1,'rgba(20,10,0,0)');
+  ctx.fillStyle=edgeGrad; ctx.fillRect(0,0,60,h);
+  // Right
+  edgeGrad=ctx.createLinearGradient(w-60,0,w,0);
+  edgeGrad.addColorStop(0,'rgba(20,10,0,0)'); edgeGrad.addColorStop(1,'rgba(20,10,0,0.5)');
+  ctx.fillStyle=edgeGrad; ctx.fillRect(w-60,0,60,h);
+  
+  // === TITLE ===
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillStyle='#2a1a08';
+  ctx.font='bold 28px "Pirata One", cursive';
+  ctx.fillText('MAPA NG TAO-GILA', w/2, 40);
+  ctx.font='italic 14px "IM Fell English", serif';
+  ctx.fillText('— Bayan ng mga Multo at Sumpa —', w/2, 62);
+  // Decorative line
+  ctx.strokeStyle='#3a2010'; ctx.lineWidth=1.5;
+  ctx.beginPath(); ctx.moveTo(w/2-120,75); ctx.lineTo(w/2+120,75); ctx.stroke();
+  
+  // === COORDINATE MAPPING ===
+  function mX(x) { return 350 + x * 12; }
+  function mY(z) { return 110 + (10 - z) * 3.6; }
+
+  // === TRAIL ===
+  if (G.TRAIL_POINTS) {
+    // Trail shadow
+    ctx.beginPath();
+    ctx.strokeStyle='rgba(30,15,5,0.25)'; ctx.lineWidth=14; ctx.lineCap='round'; ctx.lineJoin='round';
+    ctx.setLineDash([]);
+    var pts=G.TRAIL_POINTS;
+    ctx.moveTo(mX(pts[0].x)+2, mY(pts[0].z)+2);
+    for(var j=1;j<pts.length;j++) ctx.lineTo(mX(pts[j].x)+2, mY(pts[j].z)+2);
     ctx.stroke();
+    // Main trail ink
+    ctx.beginPath();
+    ctx.strokeStyle='#3a2010'; ctx.lineWidth=10;
+    ctx.moveTo(mX(pts[0].x), mY(pts[0].z));
+    for(var j=1;j<pts.length;j++) ctx.lineTo(mX(pts[j].x), mY(pts[j].z));
+    ctx.stroke();
+    // Dashed center line
+    ctx.beginPath();
+    ctx.strokeStyle='rgba(60,40,20,0.3)'; ctx.lineWidth=2;
+    ctx.setLineDash([6,4]);
+    ctx.moveTo(mX(pts[0].x), mY(pts[0].z));
+    for(var j=1;j<pts.length;j++) ctx.lineTo(mX(pts[j].x), mY(pts[j].z));
+    ctx.stroke();
+    ctx.setLineDash([]);
   }
 
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
+  // === HAND-DRAWN BUILDING ICONS ===
+  ctx.textAlign='center'; ctx.textBaseline='middle';
   G.BLDGS.forEach(function(b) {
     var bx = mX(b.x);
     var by = mY(b.z);
+    var cleared = b.type==='monster' && G.monstersDefeated.indexOf(b.monster)>=0;
+    var locked = b.type==='boss' && G.keysCollected.length<4;
     
-    ctx.fillStyle = '#111';
-    ctx.font = '24px sans-serif';
-    var icon = '🏠';
-    if (b.icon === 'hut') icon = '🛖';
-    else if (b.icon === 'store') icon = '🏪';
-    else if (b.icon === 'school') icon = '🏫';
-    else if (b.icon === 'cross') icon = '⛪';
-    else if (b.icon === 'shack') icon = '🏚️';
-    else if (b.icon === 'mansion') icon = '🏰';
+    ctx.save();
+    ctx.translate(bx, by);
+    ctx.strokeStyle='#2a1808'; ctx.fillStyle='#2a1808'; ctx.lineWidth=1.5; ctx.lineCap='round';
     
-    if (b.type === 'monster' && G.monstersDefeated.indexOf(b.monster) >= 0) {
-      icon = '✅';
+    if (cleared) {
+      // Skull and crossbones
+      ctx.beginPath(); ctx.arc(0,-2,8,0,Math.PI*2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(-3,-4,2,0,Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(3,-4,2,0,Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-8,6); ctx.lineTo(8,-2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(8,6); ctx.lineTo(-8,-2); ctx.stroke();
+    } else if (locked) {
+      // Padlock icon
+      ctx.beginPath(); ctx.rect(-6,-2,12,10); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0,-5,5,Math.PI,0); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0,4,2,0,Math.PI*2); ctx.fill();
+    } else if (b.icon==='house') {
+      // Simple house
+      ctx.beginPath(); ctx.moveTo(-10,5); ctx.lineTo(-10,-3); ctx.lineTo(0,-10); ctx.lineTo(10,-3); ctx.lineTo(10,5); ctx.closePath(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-3,5); ctx.lineTo(-3,-1); ctx.lineTo(3,-1); ctx.lineTo(3,5); ctx.stroke();
+    } else if (b.icon==='hut') {
+      // Nipa hut with stilts
+      ctx.beginPath(); ctx.moveTo(-12,0); ctx.lineTo(0,-12); ctx.lineTo(12,0); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-9,0); ctx.lineTo(-9,4); ctx.lineTo(9,4); ctx.lineTo(9,0); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-7,4); ctx.lineTo(-7,10); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(7,4); ctx.lineTo(7,10); ctx.stroke();
+    } else if (b.icon==='store') {
+      // Store with awning
+      ctx.beginPath(); ctx.rect(-10,-4,20,12); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-12,-4); ctx.lineTo(-10,-8); ctx.lineTo(10,-8); ctx.lineTo(12,-4); ctx.stroke();
+      ctx.setLineDash([2,2]); ctx.beginPath(); ctx.moveTo(-10,-8); ctx.lineTo(-10,-4); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(10,-8); ctx.lineTo(10,-4); ctx.stroke(); ctx.setLineDash([]);
+    } else if (b.icon==='school') {
+      // School with bell tower
+      ctx.beginPath(); ctx.rect(-10,-2,20,10); ctx.stroke();
+      ctx.beginPath(); ctx.rect(-3,-10,6,8); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0,-12); ctx.lineTo(-1,-10); ctx.lineTo(1,-10); ctx.closePath(); ctx.fill();
+    } else if (b.icon==='cross') {
+      // Chapel with cross
+      ctx.beginPath(); ctx.rect(-10,-2,20,10); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-8,-2); ctx.lineTo(0,-10); ctx.lineTo(8,-2); ctx.stroke();
+      ctx.lineWidth=2;
+      ctx.beginPath(); ctx.moveTo(0,-14); ctx.lineTo(0,-8); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-3,-12); ctx.lineTo(3,-12); ctx.stroke();
+      ctx.lineWidth=1.5;
+    } else if (b.icon==='shack') {
+      // Leaning shack
+      ctx.beginPath(); ctx.moveTo(-8,6); ctx.lineTo(-6,-4); ctx.lineTo(8,-6); ctx.lineTo(10,4); ctx.closePath(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-6,-4); ctx.lineTo(2,-10); ctx.lineTo(8,-6); ctx.stroke();
+    } else if (b.icon==='mansion') {
+      // Ornate mansion
+      ctx.beginPath(); ctx.rect(-14,-4,28,14); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-14,-4); ctx.lineTo(-10,-10); ctx.lineTo(10,-10); ctx.lineTo(14,-4); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-3,10); ctx.lineTo(-3,2); ctx.lineTo(3,2); ctx.lineTo(3,10); ctx.stroke();
+      ctx.beginPath(); ctx.rect(-12,-2,8,5); ctx.stroke();
+      ctx.beginPath(); ctx.rect(4,-2,8,5); ctx.stroke();
     }
-    if (b.type === 'boss' && G.keysCollected.length < 4) {
-      icon = '🔒';
-    }
+    ctx.restore();
     
-    ctx.fillText(icon, bx, by);
-    
-    ctx.font = '14px var(--title)';
-    ctx.fillStyle = '#222';
-    ctx.fillText(b.name, bx, by + 20);
+    // Building label
+    ctx.font='italic 11px "IM Fell English", serif';
+    ctx.fillStyle='#2a1a08';
+    ctx.save();
+    ctx.translate(bx, by+18);
+    ctx.rotate((Math.sin(b.x*0.5)*0.08));
+    ctx.fillText(b.name, 0, 0);
+    ctx.restore();
   });
   
+  // === PLAYER MARKER (X marks the spot) ===
   var px = mX(G.cam.position.x);
   var py = mY(G.cam.position.z);
-  ctx.fillStyle = '#ff0000';
-  ctx.font = '24px sans-serif';
-  ctx.fillText('📍', px, py - 10);
+  ctx.strokeStyle='#8b0000'; ctx.lineWidth=3; ctx.lineCap='round';
+  ctx.beginPath(); ctx.moveTo(px-7,py-7); ctx.lineTo(px+7,py+7); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(px+7,py-7); ctx.lineTo(px-7,py+7); ctx.stroke();
+  // Small label
+  ctx.font='bold 10px "IM Fell English", serif';
+  ctx.fillStyle='#8b0000';
+  ctx.fillText('Ikaw', px, py+16);
   
-  ctx.font = '20px var(--title)';
-  ctx.fillStyle = '#333';
-  ctx.fillText('N', 50, 50);
-  ctx.beginPath(); ctx.moveTo(50, 60); ctx.lineTo(50, 80); ctx.stroke();
+  // === COMPASS ROSE ===
+  var cx2=70, cy2=h-70;
+  ctx.strokeStyle='#3a2010'; ctx.fillStyle='#3a2010'; ctx.lineWidth=1.5;
+  // N-S line
+  ctx.beginPath(); ctx.moveTo(cx2,cy2-25); ctx.lineTo(cx2,cy2+25); ctx.stroke();
+  // E-W line
+  ctx.beginPath(); ctx.moveTo(cx2-25,cy2); ctx.lineTo(cx2+25,cy2); ctx.stroke();
+  // Arrow head N
+  ctx.beginPath(); ctx.moveTo(cx2,cy2-25); ctx.lineTo(cx2-4,cy2-18); ctx.lineTo(cx2+4,cy2-18); ctx.closePath(); ctx.fill();
+  // Labels (Filipino)
+  ctx.font='bold 12px "Pirata One", cursive';
+  ctx.fillText('H',cx2,cy2-32); // Hilaga (North)
+  ctx.fillText('T',cx2,cy2+35); // Timog (South)
+  ctx.fillText('S',cx2+32,cy2); // Silangan (East)
+  ctx.fillText('K',cx2-32,cy2); // Kanluran (West)
+  // Circle
+  ctx.beginPath(); ctx.arc(cx2,cy2,20,0,Math.PI*2); ctx.stroke();
 }
 
 document.addEventListener('DOMContentLoaded',G.initGame);
