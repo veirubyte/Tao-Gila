@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TAO-GILA | Discovery</title>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Creepster&family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    
+    <!-- Stylesheets -->
+    <link rel="stylesheet" href="css/prologue.css">
+</head>
+<body>
+    
+    <!-- Initial Black Screen Overlay -->
+    <div class="blackout-overlay" id="initial-blackout"></div>
+
+    <div class="prologue-scene" id="scene">
+        <!-- Background Ground -->
+        <div class="ground-layer"></div>
+        
+        <!-- Interactive Phone Object -->
+        <div class="phone-container" id="phone-container">
+            <div class="prompt-text" id="pickup-prompt">Pick up the phone</div>
+            <div class="phone-object" id="phone-object">
+                <div class="mini-notch"></div>
+            </div>
+        </div>
+
+        <!-- Phone Screen Interface (Appears when picked up) -->
+        <div class="phone-screen-overlay hidden" id="phone-screen">
+            <div class="landscape-phone-frame" id="phone-frame">
+                <div class="power-button" id="power-button"></div>
+                <div class="phone-notch">
+                    <div class="camera-lens"></div>
+                </div>
+                <!-- Loading Animation -->
+                <div class="loading-spinner hidden" id="loading-spinner"></div>
+                <div class="message-container" id="message-container" style="opacity: 0; transition: opacity 0.5s;">
+                    <span id="typed-message"></span><span class="cursor" id="message-cursor">_</span>
+                </div>
+            </div>
+            <div class="proceed-prompt hidden" id="turn-on-prompt" style="pointer-events: none;">Press the top button to turn on</div>
+            <div class="proceed-prompt hidden" id="proceed-prompt">Click anywhere to proceed</div>
+        </div>
+    </div>
+
+    <!-- Final Glitch / Flash Overlay -->
+    <div class="flash-overlay" id="flash"></div>
+
+    <script src="js/prologue.js"></script>
+</body>
+</html>

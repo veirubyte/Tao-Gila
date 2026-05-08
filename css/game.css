@@ -1,0 +1,195 @@
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box }
+html, body { width:100%; height:100%; overflow:hidden; background:#000; user-select:none; -webkit-user-select:none }
+
+/* Universal hidden — ensures any element with .hidden is invisible, even with inline styles */
+.hidden { display:none !important }
+:root {
+  --pixel: 'Special Elite', monospace;
+  --mono: 'IM Fell English', serif;
+  --title: 'Pirata One', cursive;
+  --orange: #ffaa33;
+  --mahogany: #8b4513;
+  --red: #5c1a06;
+  --amber: #d4a373;
+  --bone: #e8dcc8;
+  --gold: #ffcc00;
+  --ease: cubic-bezier(.25,.46,.45,.94);
+}
+#game-container { position:relative; width:100vw; height:100vh; overflow:hidden }
+#canvas-wrap { position:absolute; inset:0; z-index:1 }
+#canvas-wrap canvas { display:block; width:100%; height:100% }
+
+/* Cinematic Overlays */
+#vignette { position:fixed; inset:0; pointer-events:none; z-index:90; background:radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,.65) 100%) }
+#film-grain { position:fixed; inset:0; pointer-events:none; z-index:91; opacity:.04;
+  background:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  animation:grain .25s steps(4) infinite }
+@keyframes grain { 0%{transform:translate(0)} 25%{transform:translate(-1px,2px)} 50%{transform:translate(2px,-1px)} 75%{transform:translate(-2px,-2px)} 100%{transform:translate(1px,1px)} }
+
+#fade-overlay { position:fixed; inset:0; background:#000; opacity:0; pointer-events:none; z-index:80; transition:opacity .6s ease }
+#fade-overlay.active { opacity:1 }
+#fade-overlay.white { background:#fff }
+
+/* Walk UI */
+#walk-ui { position:absolute; inset:0; z-index:10; pointer-events:none; display:flex; flex-direction:column; align-items:center }
+#pixel-sign { margin-top:8vh; text-align:center; transition:opacity .6s ease }
+.sign-box { background:rgba(0,0,0,.88); color:#fff; font-family:var(--pixel); font-size:16px; padding:14px 24px; border:2px solid rgba(255,255,255,.12); border-radius:5px; display:inline-flex; align-items:center; gap:10px; white-space:nowrap; box-shadow:0 8px 32px rgba(0,0,0,.7); backdrop-filter:blur(6px); animation:floatY 3s ease-in-out infinite }
+.sign-sub { font-family:var(--pixel); font-size:12px; color:rgba(255,255,255,.5); margin-top:8px; animation:floatY 3s ease-in-out infinite }
+.sign-arrow { color:var(--gold); font-size:13px; animation:pulseA 1s ease-in-out infinite alternate }
+
+#prompt-x { text-align:center; margin-top:4vh; transition:opacity .5s ease, transform .5s ease; pointer-events:auto; cursor:pointer; }
+#prompt-x:hover p { background:rgba(40,40,40,0.9); }
+#prompt-x.hidden { display:none !important }
+.bounce-arrow { font-size:40px; color:var(--orange); text-shadow:0 0 20px rgba(255,170,51,.45); animation:bounceD 1s ease-in-out infinite }
+#prompt-x p, .door-msg, .building-msg { font-family:var(--pixel); font-size:16px; color:#fff; background:rgba(0,0,0,.82); padding:12px 24px; border-radius:6px; margin-top:8px; display:inline-block; border:2px solid rgba(255,255,255,.1); box-shadow:0 6px 24px rgba(0,0,0,.5); backdrop-filter:blur(6px) }
+#prompt-x kbd, .hint-sm kbd { background:var(--gold); color:#000; padding:2px 7px; border-radius:3px; font-family:var(--pixel); font-size:inherit; font-weight:700; box-shadow:0 2px 0 #b38f00 }
+#prompt-door { text-align:center; margin-top:3vh; transition:opacity .5s ease }
+#prompt-door.hidden { display:none !important }
+.door-msg { color:#88ff88 !important; border-color:rgba(100,255,100,.2) !important; animation:floatY 3s ease-in-out infinite }
+#prompt-building { text-align:center; margin-top:3vh; transition:opacity .5s ease; pointer-events:auto; cursor:pointer; }
+#prompt-building:hover p { background:rgba(40,40,40,0.9); }
+#prompt-building.hidden { display:none !important }
+.building-msg { color:var(--orange) !important; border-color:rgba(255,170,51,.2) !important; animation:floatY 3s ease-in-out infinite }
+
+@keyframes floatY { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-10px)} }
+@keyframes pulseA { 0%{opacity:.3;transform:translateY(2px)} 100%{opacity:1;transform:translateY(-2px)} }
+@keyframes bounceD { 0%,100%{transform:translateY(0)} 50%{transform:translateY(12px)} }
+
+/* HUD */
+#hud { position:fixed; top:0; left:0; right:0; display:flex; justify-content:space-between; align-items:center; padding:15px 25px; z-index:50; pointer-events:none; font-family:var(--pixel); font-size:16px }
+#hud.hidden { display:none }
+#hud-left, #hud-right { display:flex; align-items:center; gap:15px }
+.hrt { display:inline-block; font-size:14px; transition:all .3s ease }
+.hrt.full { color:#ff4444; text-shadow:0 0 8px rgba(255,0,0,.6) }
+.hrt.empty { color:#333; text-shadow:none }
+#hud-keys { color:var(--amber); text-shadow:0 0 8px rgba(255,170,85,.5); letter-spacing:2px }
+#hud-charm { color:gold; text-shadow:0 0 10px rgba(255,215,0,.6); animation:charmP 2s infinite alternate }
+#hud-charm.hidden { display:none }
+@keyframes charmP { from{opacity:.7} to{opacity:1;text-shadow:0 0 15px rgba(255,215,0,.8)} }
+
+/* Note UI */
+#note-ui { position:absolute; inset:0; z-index:15; display:flex; flex-direction:column; align-items:center; justify-content:center; transition:opacity .6s ease; background:transparent; pointer-events:none; }
+#note-ui.hidden { display:none !important }
+#note-paper {
+  max-width:580px; width:82%;
+  /* aspect ratio matches the generated note image */
+  aspect-ratio: 3/2;
+  padding:0;
+  color:#2a1a0a;
+  font-family:var(--mono); font-style:italic; font-size:clamp(.85rem, 1.7vw, 1.1rem); line-height:1.8;
+  background-size:contain;
+  background-position:center;
+  background-repeat:no-repeat;
+  border-radius:0;
+  box-shadow:none;
+  transform:none;
+  border:none;
+  /* hide the text — the note image already contains the text visually */
+  overflow:hidden;
+  pointer-events:none;
+}
+/* Hide the text overlay — text is baked into the note image */
+#note-paper p { display:none; }
+#note-paper .cursor { display:none; }
+#note-dismiss { margin-top:20px; font-family:var(--pixel); font-size:18px; color:var(--gold); text-shadow:0 0 15px var(--gold); letter-spacing:3px; animation:floatY 2s ease-in-out infinite; cursor:pointer; pointer-events:auto }
+#note-dismiss.hidden { display:none }
+.hint-sm { position:absolute; bottom:18px; left:50%; transform:translateX(-50%); font-family:var(--pixel); font-size:14px; color:rgba(255,255,255,.5); background:rgba(0,0,0,.5); padding:7px 14px; border-radius:4px; white-space:nowrap; pointer-events:none; }
+
+/* Coin UI */
+#coin-pickup-ui { transition:opacity .3s ease }
+#coin-pickup-ui.hidden { display:none !important }
+#coin-acquired-ui { transition:opacity .6s ease }
+#coin-acquired-ui.hidden { display:none !important }
+
+/* Battle UI */
+#battle-ui { position:absolute; inset:0; z-index:15; pointer-events:none; transition:opacity .6s ease }
+#battle-ui.hidden { display:none !important }
+#monster-area { position:absolute; top:5%; left:50%; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center }
+#monster-frame { width:clamp(180px,28vw,320px); height:clamp(180px,28vw,320px); border:2px solid rgba(139,69,19,.4); overflow:hidden; box-shadow:0 0 40px rgba(139,69,19,.2), inset 0 0 30px rgba(0,0,0,.5) }
+#monster-img { width:100%; height:100%; object-fit:cover; filter:brightness(.8) contrast(1.2); transition:filter .3s }
+#monster-img.hit { filter:brightness(2) contrast(2) hue-rotate(180deg) }
+#monster-hp { display:flex; gap:8px; margin-top:10px }
+.mh { font-size:1.2rem; transition:all .3s }
+.mh.alive { color:var(--mahogany); text-shadow:0 0 10px var(--mahogany) }
+.mh.dead { color:#333 }
+#monster-name { font-family:var(--title); font-size:clamp(2.5rem,5vw,4rem); color:var(--mahogany); text-shadow:0 0 20px var(--mahogany); margin-top:5px; letter-spacing:3px; font-weight:normal; }
+#battle-dialogue { position:absolute; bottom:22%; left:50%; transform:translateX(-50%); width:80%; max-width:700px; min-height:60px; padding:15px 25px; background:rgba(0,0,0,.8); border:1px solid rgba(255,255,255,.1); border-left:3px solid var(--mahogany); font-family:var(--mono); font-size:clamp(1.2rem,2vw,1.5rem); line-height:1.6; color:#ccc; pointer-events:auto }
+#battle-choices { position:absolute; bottom:8%; left:50%; transform:translateX(-50%); display:flex; gap:30px; pointer-events:auto }
+#battle-choices.hidden { display:none }
+.choice-btn { padding:12px 30px; background:transparent; border:1px solid rgba(255,255,255,.3); color:#fff; font-family:var(--pixel); font-size:14px; letter-spacing:3px; cursor:pointer; transition:all .3s }
+.choice-btn:hover { border-color:var(--orange); box-shadow:0 0 20px rgba(255,170,51,.3); text-shadow:0 0 10px var(--orange) }
+.ck { font-size:10px; opacity:.5; margin-right:5px }
+#battle-result { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); font-family:var(--title); font-size:3rem; pointer-events:none; text-shadow:0 0 30px currentColor }
+#battle-result.hidden { display:none }
+#battle-result.correct { color:var(--orange) }
+#battle-result.wrong { color:#ff0044 }
+#battle-result.edge { color:gold }
+.escape-hint { position:absolute; bottom:16px; right:24px; font-family:var(--pixel); font-size:11px; color:rgba(255,255,255,0.35); letter-spacing:2px; pointer-events:none; animation:escapePulse 3s ease-in-out infinite }
+.escape-hint kbd { background:rgba(255,255,255,0.12); color:rgba(255,255,255,0.5); padding:2px 6px; border-radius:3px; font-family:var(--pixel); font-size:inherit; border:1px solid rgba(255,255,255,0.2) }
+@keyframes escapePulse { 0%,100%{opacity:0.3} 50%{opacity:0.7} }
+
+/* Store UI */
+#store-ui { position:absolute; inset:0; z-index:15; pointer-events:none; transition:opacity .6s ease }
+#store-ui.hidden { display:none !important }
+#store-dialogue { position:absolute; bottom:22%; left:50%; transform:translateX(-50%); width:80%; max-width:700px; min-height:60px; padding:15px 25px; background:rgba(0,0,0,.8); border:1px solid rgba(255,180,80,.2); border-left:3px solid var(--amber); font-family:var(--mono); font-size:clamp(.8rem,1.3vw,1rem); line-height:1.6; color:#ccc; pointer-events:auto }
+.npc-label { font-family:var(--pixel); font-size:8px; color:var(--amber); letter-spacing:2px; margin-bottom:8px; text-shadow:0 0 8px rgba(212,165,116,.5) }
+#store-menu { position:absolute; bottom:6%; left:50%; transform:translateX(-50%); display:flex; flex-direction:column; gap:10px; pointer-events:auto }
+#store-menu.hidden { display:none }
+.store-btn { padding:10px 25px; background:rgba(0,0,0,.6); border:1px solid rgba(212,165,116,.3); color:var(--bone); font-family:var(--mono); font-size:.9rem; cursor:pointer; transition:all .3s; text-align:left; min-width:280px }
+.store-btn:hover { border-color:var(--amber); background:rgba(212,165,116,.1); box-shadow:0 0 15px rgba(212,165,116,.2) }
+.store-btn:disabled { opacity:.3; cursor:not-allowed }
+.cost { opacity:.6; font-size:.8rem }
+
+/* Ending UI */
+#ending-ui { position:absolute; inset:0; z-index:15; display:flex; flex-direction:column; align-items:center; justify-content:center; transition:opacity .6s ease }
+#ending-ui.hidden { display:none !important }
+#ending-text-box { font-family:var(--mono); font-size:clamp(1rem,2vw,1.5rem); color:#ccc; text-align:center; max-width:600px; line-height:1.8 }
+.credits { text-align:center }
+.credits.hidden { display:none }
+.credits-title { font-family:var(--title); font-size:clamp(3rem,6vw,5rem); color:#ccc; margin-bottom:10px }
+.credits-sub { font-family:var(--pixel); font-size:12px; color:#888; letter-spacing:5px; margin-bottom:5px }
+.credits-by { font-family:var(--mono); font-size:1rem; color:#666; margin-bottom:30px }
+#credits-coin { width:200px; height:200px; margin:0 auto }
+
+/* Death Screen */
+#death-screen { position:fixed; inset:0; background:#000; z-index:100; display:flex; align-items:center; justify-content:center; opacity:0; transition:opacity 2s ease }
+#death-screen.hidden { display:none }
+#death-screen.visible { opacity:1 }
+.death-text { font-family:var(--mono); font-size:clamp(1rem,2vw,1.5rem); color:#444; letter-spacing:3px; animation:deathFade 3s ease forwards }
+@keyframes deathFade { 0%{opacity:0} 30%{opacity:1} 80%{opacity:1} 100%{opacity:.6} }
+
+/* Screen Shake */
+.screen-shake { animation:shake .4s cubic-bezier(.36,.07,.19,.97) both }
+@keyframes shake { 10%,90%{transform:translate(-1px,0)} 20%,80%{transform:translate(2px,0)} 30%,50%,70%{transform:translate(-4px,0)} 40%,60%{transform:translate(4px,0)} }
+.cursor { animation:blink 1s step-end infinite }
+@keyframes blink { 50%{opacity:0} }
+
+/* Dodge Mini-Game UI */
+.dodge-tile {
+  width: 60px;
+  height: 60px;
+  background: var(--bone);
+  border: 4px solid var(--dark);
+  font-family: var(--title);
+  font-size: 32px;
+  color: var(--dark);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 4px 0 var(--dark);
+  transition: transform 0.1s, box-shadow 0.1s, background 0.1s;
+}
+.dodge-tile:active {
+  transform: translateY(4px);
+  box-shadow: 0 0 0 var(--dark);
+}
+.dodge-tile.correct {
+  background: var(--gold);
+  pointer-events: none;
+  opacity: 0.6;
+}
+.dodge-tile.wrong {
+  background: #ff5555;
+  animation: shake 0.2s;
+}

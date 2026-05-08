@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TAO-GILA | The Coin of Fate</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=Pirata+One&family=Special+Elite&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/game.css">
+</head>
+<body>
+  <div id="game-container">
+    <div id="canvas-wrap"></div>
+
+    <!-- Walk UI (prompts shown during exploration) -->
+    <div id="walk-ui">
+      <div id="pixel-sign">
+        <div class="sign-box">
+          <span class="sign-arrow">&#9650;</span>
+          <span>Use Arrow Keys / WASD to Walk</span>
+          <span class="sign-arrow">&#9650;</span>
+        </div>
+        <div class="sign-sub">Click &amp; drag to look around</div>
+      </div>
+      <div id="prompt-x" class="hidden">
+        <div class="bounce-arrow">&#9660;</div>
+        <p>Press <kbd>X</kbd> to pick up note</p>
+      </div>
+      <div id="prompt-building" class="hidden">
+        <p class="building-msg"></p>
+      </div>
+    </div>
+
+    <!-- HUD -->
+    <div id="hud" class="hidden">
+      <div id="hud-left">
+        <div id="hud-health"></div>
+      </div>
+      <div id="hud-right">
+        <div id="hud-charm" class="hidden">&#10024; Charm</div>
+        <div id="hud-map" class="hidden">&#128506; <span class="hint-sm">[M] Map</span></div>
+        <div id="hud-keys">&#128273; <span id="key-count">0</span>/5</div>
+      </div>
+    </div>
+
+    <!-- Note UI (reading the note at the table) -->
+    <div id="note-ui" class="hidden">
+      <div id="note-paper">
+        <p id="note-text"></p>
+      </div>
+      <div id="note-dismiss" class="hidden">[X] Move paper aside</div>
+      <div id="note-back" class="hint-sm">Press <kbd>ESC</kbd> to stand up</div>
+    </div>
+    
+    <!-- Coin Pickup UI (shown after paper is moved) -->
+    <div id="coin-pickup-ui" class="hidden" style="position:absolute; inset:0; z-index:15; display:flex; flex-direction:column; align-items:center; justify-content:center; pointer-events:none;">
+      <div id="btn-pickup" style="margin-top:200px; font-family:var(--pixel); font-size:18px; color:var(--gold); text-shadow:0 0 15px var(--gold); letter-spacing:2px; cursor:pointer; pointer-events:auto; animation:floatY 2s ease-in-out infinite;">[X] Pick up the coin</div>
+    </div>
+
+    <!-- Consolidated Coin Acquired Screen -->
+    <div id="coin-acquired-ui" class="hidden" style="position:absolute; inset:0; z-index:20; display:flex; flex-direction:column; align-items:center; justify-content:center; background:rgba(0,0,0,0.9); transition:opacity 0.6s;">
+      <h2 style="font-family:var(--title); font-size:50px; color:var(--gold); margin-bottom:10px; text-shadow:0 0 20px var(--gold);">Item Acquired</h2>
+      
+      <!-- Container for the 3D flipping coin -->
+      <div id="coin-spin-wrap" style="width:200px; height:200px; position:relative; margin:20px 0;"></div>
+      
+      <p style="font-family:var(--mono); font-size:28px; color:var(--orange); max-width:700px; text-align:center; line-height:1.4; text-shadow:0 0 10px var(--orange); margin-bottom:10px;">
+        You have acquired the Fate Coin<br/>(Barya ng Tadhana).
+      </p>
+      <p style="font-family:var(--mono); font-size:20px; color:#bbb; max-width:600px; text-align:center; margin-bottom:40px;">
+        Use this well, this shall be your greatest weapon here.
+      </p>
+      <div id="btn-continue-coin" style="font-family:var(--pixel); font-size:20px; color:var(--orange); cursor:pointer; letter-spacing:2px; animation:pulseA 1.5s infinite alternate;">[X] Continue</div>
+    </div>
+
+    <!-- Map Acquired Screen -->
+    <div id="map-acquired-ui" class="hidden" style="position:absolute; inset:0; z-index:20; display:flex; flex-direction:column; align-items:center; justify-content:center; background:rgba(0,0,0,0.9); transition:opacity 0.6s;">
+      <h2 style="font-family:var(--title); font-size:50px; color:var(--gold); margin-bottom:20px; text-shadow:0 0 20px var(--gold);">Town Map Acquired</h2>
+      <p style="font-family:var(--mono); font-size:24px; color:var(--orange); max-width:700px; text-align:center; line-height:1.4; text-shadow:0 0 10px var(--orange); margin-bottom:40px;">
+        You can now press <kbd>M</kbd> to view the town map.
+      </p>
+      <div id="btn-continue-map" style="font-family:var(--pixel); font-size:20px; color:var(--orange); cursor:pointer; letter-spacing:2px; animation:pulseA 1.5s infinite alternate;">[X] Continue</div>
+    </div>
+
+    <!-- Battle UI -->
+    <div id="battle-ui" class="hidden">
+      <div id="monster-area">
+        <div id="monster-frame"><img id="monster-img" alt="monster"></div>
+        <div id="monster-hp"></div>
+        <div id="monster-name"></div>
+      </div>
+      <div id="battle-coin-wrap" style="position:absolute; top:25%; left:50%; transform:translateX(-50%); width:300px; height:300px; z-index:10;"></div>
+      <div id="battle-dialogue">
+        <span id="battle-text"></span><span class="cursor">_</span>
+      </div>
+      <div id="battle-choices" class="hidden">
+        <button class="choice-btn" id="btn-heads"><span class="ck">[1]</span> HEADS</button>
+        <button class="choice-btn" id="btn-tails"><span class="ck">[2]</span> TAILS</button>
+      </div>
+      <div id="battle-result" class="hidden"></div>
+      <div id="battle-escape-hint" class="escape-hint">Press <kbd>ESC</kbd> to flee</div>
+    </div>
+
+    <!-- Store UI -->
+    <div id="store-ui" class="hidden">
+      <div id="store-dialogue">
+        <div class="npc-label">Aling Nena</div>
+        <span id="store-text"></span><span class="cursor">_</span>
+      </div>
+      <div id="store-menu" class="hidden">
+        <button class="store-btn" id="btn-heal">&#128167; Healing Water <span class="cost">(+4 HP, free)</span></button>
+        <button class="store-btn" id="btn-charm">&#10024; Lucky Charm <span class="cost">(costs 2 HP)</span></button>
+        <button class="store-btn" id="btn-leave">&#128682; Leave</button>
+      </div>
+    </div>
+
+    <!-- Map UI -->
+    <div id="map-ui" class="hidden" style="position:absolute; inset:0; z-index:18; display:flex; flex-direction:column; align-items:center; justify-content:center; background:rgba(0,0,0,0.8);">
+      <div class="map-parchment" style="background:var(--bone); padding:40px; border-radius:10px; width:600px; max-width:90%; color:var(--dark); text-align:center; font-family:var(--title); box-shadow:0 0 30px rgba(0,0,0,0.8);">
+        <h2 style="font-size:40px; margin-bottom:20px; border-bottom:2px solid var(--dark); padding-bottom:10px;">Town Map</h2>
+        <canvas id="map-canvas" width="600" height="700" style="width:100%; height:auto; display:block; margin:0 auto;"></canvas>
+        <p class="hint-sm" style="margin-top:20px; font-family:var(--pixel); color:var(--dark);">Press <kbd>M</kbd> or <kbd>ESC</kbd> to close</p>
+      </div>
+    </div>
+
+    <!-- Dodge UI -->
+    <div id="dodge-ui" class="hidden" style="position:absolute; inset:0; z-index:25; display:flex; flex-direction:column; align-items:center; justify-content:center; background:rgba(60,0,0,0.6);">
+      <h2 style="font-family:var(--pixel); font-size:40px; color:#ffdddd; text-shadow:0 0 10px red, 0 0 20px red; margin-bottom:20px; animation:shake 0.2s infinite;">DODGE: CLICK ALPHABETICALLY!</h2>
+      <div id="dodge-timer-container" style="width:400px; height:20px; background:#222; border:2px solid red; margin-bottom:30px;">
+        <div id="dodge-timer-bar" style="width:100%; height:100%; background:red; transition:width 0.1s linear;"></div>
+      </div>
+      <div id="dodge-tiles" style="display:flex; gap:15px;">
+        <!-- Filled by JS -->
+      </div>
+    </div>
+
+    <!-- Ending UI -->
+    <div id="ending-ui" class="hidden">
+      <div id="ending-text-box">
+        <span id="ending-typed"></span><span class="cursor">_</span>
+      </div>
+      <div id="credits" class="hidden">
+        <h1 class="credits-title">TAO-GILA</h1>
+        <p class="credits-sub">The Coin of Fate</p>
+        <p class="credits-by">By: Jake Roi Eloreta</p>
+        <div id="credits-coin"></div>
+      </div>
+    </div>
+
+    <!-- Overlays -->
+    <div id="fade-overlay"></div>
+    <div id="death-screen" class="hidden">
+      <div class="death-text">The darkness pulls you back...</div>
+    </div>
+    <div id="vignette"></div>
+    <div id="film-grain"></div>
+  </div>
+
+  <!-- Background Audio -->
+  <audio id="whisper-audio" src="assets/Video Project 4.m4a" loop></audio>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="js/game/engine.js"></script>
+  <script src="js/game/scenes_bedroom.js"></script>
+  <script src="js/game/scenes_town.js"></script>
+  <script src="js/game/scenes_battle.js"></script>
+  <script src="js/game/game_logic.js"></script>
+</body>
+</html>

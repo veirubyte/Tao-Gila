@@ -1,0 +1,336 @@
+:root {
+    /* Design Tokens */
+    --neon-cyan: #00f0ff;
+    --neon-magenta: #ff00aa;
+    --neon-purple: #9b30ff;
+    --horror-red: #8b0000;
+    --dark-bg: #050508;
+    
+    /* Typography */
+    --font-ui: 'Orbitron', sans-serif;
+    --font-sys: 'Share Tech Mono', monospace;
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background-color: var(--dark-bg);
+    color: #fff;
+    font-family: var(--font-sys);
+    overflow: hidden;
+    height: 100vh;
+    width: 100vw;
+}
+
+/* --- OVERLAYS --- */
+.blackout-overlay {
+    position: fixed;
+    top: 0; left: 0; width: 100vw; height: 100vh;
+    background: #000;
+    z-index: 1000;
+    transition: opacity 3s ease-in-out;
+    pointer-events: none;
+}
+
+.flash-overlay {
+    position: fixed;
+    top: 0; left: 0; width: 100vw; height: 100vh;
+    background: #fff;
+    z-index: 9999;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.1s ease;
+}
+
+/* --- SCENE --- */
+.prologue-scene {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center; /* Changed from flex-end */
+}
+
+.ground-layer {
+    position: absolute;
+    top: -10%; left: -10%; width: 120%; height: 120%;
+    background-image: url('../assets/barren_ground.png');
+    background-size: cover;
+    background-position: center;
+    filter: brightness(0.4) contrast(1.3);
+    z-index: 0;
+    animation: slow-pan 30s ease-in-out infinite alternate;
+}
+
+/* --- PHONE ON GROUND --- */
+.phone-container {
+    position: relative;
+    z-index: 10;
+    /* margin-bottom removed to keep it perfectly centered */
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    cursor: pointer;
+    transition: transform 1.5s cubic-bezier(0.25, 1, 0.5, 1), opacity 0.5s ease;
+}
+
+.prompt-text {
+    font-family: var(--font-ui);
+    color: #666666; /* Dark grey */
+    font-size: 0.85rem;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    margin-bottom: 20px;
+    opacity: 0; /* Initially hidden */
+    pointer-events: none;
+    text-shadow: none; /* No glow */
+    transition: opacity 2s ease;
+}
+
+.prompt-text.visible {
+    animation: text-flicker 4s infinite;
+}
+
+.phone-object {
+    width: 120px;
+    height: 60px; /* landscape aspect ratio */
+    background: #000;
+    border: 3px solid #1a1a1a;
+    border-radius: 8px;
+    position: relative;
+    box-shadow: 0 0 0 1px #333, 2px 10px 15px rgba(0,0,0,0.8);
+    transform: rotate(5deg) scaleY(0.8); /* Faux perspective laying flat */
+    transition: filter 0.3s ease, transform 0.3s ease;
+}
+
+.mini-notch {
+    position: absolute;
+    left: 4px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 4px;
+    height: 14px;
+    background: #111;
+    border-radius: 2px;
+}
+
+.phone-container:hover .phone-object {
+    filter: brightness(1.2);
+    transform: rotate(5deg) scaleY(0.8) translateY(-5px);
+}
+
+/* When picked up */
+.phone-container.picked-up {
+    transform: scale(10) translateY(20px);
+    opacity: 0;
+    pointer-events: none;
+}
+
+/* --- PHONE SCREEN (FULL SCREEN) --- */
+.phone-screen-overlay {
+    position: fixed;
+    top: 0; left: 0; width: 100vw; height: 100vh;
+    background: rgba(5, 5, 8, 0.95);
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    opacity: 1;
+    transition: opacity 1s ease 0.5s;
+}
+
+.phone-screen-overlay.hidden {
+    opacity: 0;
+    pointer-events: none;
+}
+
+/* Landscape Phone Frame */
+.landscape-phone-frame {
+    width: 90vw;
+    max-width: 950px;
+    height: 45vw;
+    max-height: 450px;
+    background: #000;
+    border: 14px solid #1a1a1a;
+    border-radius: 40px;
+    position: relative;
+    box-shadow: 0 0 0 2px #333, inset 0 0 20px rgba(255,255,255,0.05), 0 20px 50px rgba(0,0,0,0.8);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
+.power-button {
+    position: absolute;
+    top: -19px; /* 14px border + 5px height */
+    left: 10%; /* Further left */
+    width: 60px;
+    height: 5px;
+    background: #1a1a1a; /* Matches border color */
+    border-radius: 4px 4px 0 0;
+    cursor: pointer;
+    z-index: 10;
+    transition: background 0.3s, box-shadow 0.3s;
+}
+
+.power-button.pulse {
+    animation: btn-pulse 1.5s infinite alternate;
+}
+
+@keyframes btn-pulse {
+    from { background: #1a1a1a; box-shadow: 0 0 0 rgba(255,255,255,0); }
+    to { background: #333; box-shadow: 0 -5px 15px rgba(255,255,255,0.8); }
+}
+
+.phone-notch {
+    position: absolute;
+    left: 15px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 25px;
+    height: 90px;
+    background: #050505;
+    border-radius: 15px;
+    box-shadow: inset 0 0 5px #000;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.camera-lens {
+    width: 12px;
+    height: 12px;
+    background: #111;
+    border-radius: 50%;
+    border: 2px solid #222;
+    box-shadow: inset 0 0 4px #000, 0 0 2px rgba(255,255,255,0.1);
+    position: relative;
+}
+
+.camera-lens::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 3px;
+    height: 3px;
+    background: rgba(0, 100, 255, 0.5);
+    border-radius: 50%;
+}
+
+/* Text inside the screen */
+.message-container {
+    position: relative;
+    z-index: 2;
+    max-width: 800px;
+    width: 85%;
+    padding: 20px;
+    margin-top: 0;
+    text-align: center;
+    font-family: var(--font-sys);
+    font-size: clamp(0.9rem, 2vw, 1.8rem); /* Made smaller */
+    color: #ffffff;
+    line-height: 1.7;
+    text-shadow: 0 0 6px rgba(255, 255, 255, 0.3);
+}
+
+/* Loading Spinner */
+.loading-spinner {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 40px;
+    height: 40px;
+    border: 3px solid rgba(255, 255, 255, 0.1);
+    border-top-color: #ffffff;
+    box-shadow: 0 0 10px rgba(255, 255, 255, 0.3);
+    border-radius: 50%;
+    z-index: 5;
+    opacity: 1;
+    transition: opacity 0.5s ease;
+    animation: spin 1s linear infinite;
+}
+
+.loading-spinner.hidden {
+    opacity: 0;
+    pointer-events: none;
+    animation: none;
+}
+
+@keyframes spin {
+    0% { transform: translate(-50%, -50%) rotate(0deg); }
+    100% { transform: translate(-50%, -50%) rotate(360deg); }
+}
+
+.cursor {
+    animation: blink 1s step-end infinite;
+}
+
+.proceed-prompt {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding-bottom: 10vh; /* outside the phone */
+    font-family: var(--font-ui);
+    color: #fff;
+    font-size: 0.85rem;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    text-shadow: 0 0 10px rgba(255,255,255,0.5);
+    z-index: 52;
+    animation: pulse 2s infinite alternate;
+    cursor: pointer;
+}
+
+.proceed-prompt.hidden {
+    display: none;
+}
+
+/* --- ANIMATIONS --- */
+@keyframes slow-pan {
+    0% { transform: scale(1) translate(0, 0); }
+    100% { transform: scale(1.05) translate(-2%, 2%); }
+}
+
+@keyframes text-flicker {
+    0%, 19%, 21%, 23%, 25%, 54%, 56%, 100% { opacity: 1; }
+    20%, 22%, 24%, 55% { opacity: 0.4; }
+}
+
+@keyframes blink {
+    50% { opacity: 0; }
+}
+
+@keyframes pulse {
+    from { opacity: 0.5; }
+    to { opacity: 1; }
+}
+
+/* Glitch Transition */
+.system-glitch {
+    animation: heavy-glitch 0.2s cubic-bezier(.25, .46, .45, .94) both infinite;
+    filter: hue-rotate(90deg) saturate(200%);
+}
+
+@keyframes heavy-glitch {
+    0% { transform: translate(0) }
+    20% { transform: translate(-5px, 5px) }
+    40% { transform: translate(-5px, -5px) }
+    60% { transform: translate(5px, 5px) }
+    80% { transform: translate(5px, -5px) }
+    100% { transform: translate(0) }
+}

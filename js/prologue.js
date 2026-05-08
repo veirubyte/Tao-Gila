@@ -1,0 +1,316 @@
+document.addEventListener("DOMContentLoaded", () => {
+    
+    // --- 1. Audio Setup ---
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    
+    // Wind Ambience
+    const windGain = audioCtx.createGain();
+    windGain.gain.value = 0; // Start silent
+    windGain.connect(audioCtx.destination);
+    
+    let windSource = null;
+    
+    function startWind() {
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        
+        // Create brown noise for wind
+        const bufferSize = audioCtx.sampleRate * 2;
+        const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+        const data = buffer.getChannelData(0);
+        let lastOut = 0;
+        for (let i = 0; i < bufferSize; i++) {
+            const white = Math.random() * 2 - 1;
+            data[i] = (lastOut + (0.02 * white)) / 1.02; // brown noise
+            lastOut = data[i];
+            data[i] *= 3.5; // compensate volume
+        }
+        
+        windSource = audioCtx.createBufferSource();
+        windSource.buffer = buffer;
+        windSource.loop = true;
+        
+        // Lowpass filter for muffled wind sound
+        const windFilter = audioCtx.createBiquadFilter();
+        windFilter.type = 'lowpass';
+        windFilter.frequency.value = 400;
+        
+        // Tremolo for howling effect
+        const tremoloNode = audioCtx.createGain();
+        const lfo = audioCtx.createOscillator();
+        lfo.type = 'sine';
+        lfo.frequency.value = 0.5; // slow howl
+        const lfoGain = audioCtx.createGain();
+        lfoGain.gain.value = 0.5;
+        lfo.connect(lfoGain);
+        lfoGain.connect(tremoloNode.gain);
+        lfo.start();
+        
+        windSource.connect(windFilter);
+        windFilter.connect(tremoloNode);
+        tremoloNode.connect(windGain);
+        
+        windSource.start();
+        
+        // Fade in
+        windGain.gain.linearRampToValueAtTime(0.8, audioCtx.currentTime + 3);
+    }
+
+    function stopWind() {
+        windGain.gain.linearRampToValueAtTime(0.001, audioCtx.currentTime + 1);
+        setTimeout(() => {
+            if (windSource) windSource.stop();
+        }, 1000);
+    }
+
+    // Glitchy Typing Sound (short metallic/noise burst)
+    function playTypeSound() {
+        if (audioCtx.state === 'suspended') return;
+        
+        // 1. Oscillator for the "beep"
+        const osc = audioCtx.createOscillator();
+        const oscGain = audioCtx.createGain();
+        osc.type = Math.random() > 0.5 ? 'sawtooth' : 'square'; // random harshness
+        
+        // Random pitch for glitchy feel
+        const baseFreq = 800 + Math.random() * 2000;
+        osc.frequency.setValueAtTime(baseFreq, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(100, audioCtx.currentTime + 0.03);
+        
+        oscGain.gain.setValueAtTime(0.05 + Math.random() * 0.05, audioCtx.currentTime);
+        oscGain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.03);
+        
+        osc.connect(oscGain);
+        oscGain.connect(audioCtx.destination);
+        
+        // 2. Short burst of white noise for the "static" tick
+        const bufferSize = audioCtx.sampleRate * 0.02; // very short
+        const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+            data[i] = Math.random() * 2 - 1;
+        }
+        const noise = audioCtx.createBufferSource();
+        noise.buffer = buffer;
+        
+        const noiseGain = audioCtx.createGain();
+        noiseGain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+        noiseGain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.02);
+        
+        noise.connect(noiseGain);
+        noiseGain.connect(audioCtx.destination);
+        
+        // Start both
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.03);
+        noise.start();
+    }
+    
+    // Glitch Sound
+    function playGlitchSound() {
+        if (audioCtx.state === 'suspended') return;
+        
+        // Rapid stuttering white noise bursts
+        for(let i = 0; i < 5; i++) {
+            const bufferSize = audioCtx.sampleRate * 0.08; // short bursts
+            const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let j = 0; j < bufferSize; j++) {
+                data[j] = Math.random() * 2 - 1; 
+            }
+            const noiseSource = audioCtx.createBufferSource();
+            noiseSource.buffer = buffer;
+            
+            const filter = audioCtx.createBiquadFilter();
+            filter.type = 'highpass';
+            filter.frequency.value = 1500 + Math.random() * 1000;
+            
+            const glitchGain = audioCtx.createGain();
+            let startTime = audioCtx.currentTime + i * 0.06;
+            glitchGain.gain.setValueAtTime(1, startTime);
+            glitchGain.gain.exponentialRampToValueAtTime(0.01, startTime + 0.05);
+            
+            noiseSource.connect(filter);
+            filter.connect(glitchGain);
+            glitchGain.connect(audioCtx.destination);
+            noiseSource.start(startTime);
+        }
+        
+        // Harsh digital sweep
+        const osc = audioCtx.createOscillator();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(2000, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(50, audioCtx.currentTime + 0.4);
+        
+        const zapGain = audioCtx.createGain();
+        zapGain.gain.setValueAtTime(0.6, audioCtx.currentTime);
+        zapGain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.4);
+        
+        osc.connect(zapGain);
+        zapGain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.4);
+    }
+
+
+    // --- 2. Phase Management ---
+    
+    // Phase 1: Cold Open
+    setTimeout(() => {
+        document.getElementById('initial-blackout').style.opacity = '0';
+    }, 500);
+
+    // Delayed prompt appearance (3 seconds after start)
+    setTimeout(() => {
+        const pickupPrompt = document.getElementById('pickup-prompt');
+        if (pickupPrompt) pickupPrompt.classList.add('visible');
+    }, 3500);
+
+    // Any click on the body before the phone is picked up ensures audio is unlocked
+    document.body.addEventListener('click', () => {
+        if (audioCtx.state === 'suspended') {
+            audioCtx.resume().then(() => {
+                if (!windSource) startWind();
+            });
+        }
+    }, { once: true });
+    
+    // Auto start wind if browser allows, otherwise click listener catches it
+    startWind();
+
+
+    // Phase 2 & 3: Phone Discovery & Pickup
+    const phoneContainer = document.getElementById('phone-container');
+    const phoneScreen = document.getElementById('phone-screen');
+    const typedElement = document.getElementById('typed-message');
+    const proceedPrompt = document.getElementById('proceed-prompt');
+    const flashOverlay = document.getElementById('flash');
+    
+    const message = "Imagine if you wake up one day, on a very barren land... No memories. No name. Just the howling wind and unfamiliar creatures lurking in the shadows all around... Will you survive?";
+    let charIndex = 0;
+    
+    phoneContainer.addEventListener('click', (e) => {
+        e.stopPropagation(); // prevent body click
+        
+        // Ensure audio
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        
+        // Animate phone "pickup"
+        phoneContainer.classList.add('picked-up');
+        
+        // Fade out wind
+        stopWind();
+        
+        // Show screen overlay
+        setTimeout(() => {
+            phoneScreen.classList.remove('hidden');
+            
+            // Prompt user to turn on phone
+            const turnOnPrompt = document.getElementById('turn-on-prompt');
+            const powerButton = document.getElementById('power-button');
+            if (turnOnPrompt) turnOnPrompt.classList.remove('hidden');
+            if (powerButton) powerButton.classList.add('pulse');
+        }, 800);
+    });
+    
+    // Power button interaction
+    const powerButton = document.getElementById('power-button');
+    const turnOnPrompt = document.getElementById('turn-on-prompt');
+    const messageContainer = document.getElementById('message-container');
+    
+    if (powerButton) {
+        powerButton.addEventListener('click', (e) => {
+            e.stopPropagation();
+            
+            // Remove prompt and pulse
+            powerButton.classList.remove('pulse');
+            if (turnOnPrompt) turnOnPrompt.classList.add('hidden');
+            
+            // Play an initial beep
+            playTypeSound();
+            
+            // Show loading spinner
+            const spinner = document.getElementById('loading-spinner');
+            if (spinner) {
+                spinner.classList.remove('hidden');
+            }
+            
+            // Wait for loading to finish
+            setTimeout(() => {
+                if (spinner) {
+                    spinner.classList.add('hidden');
+                }
+                
+                // Short delay before message starts
+                setTimeout(() => {
+                    // Fade in screen content
+                    if (messageContainer) messageContainer.style.opacity = '1';
+                    
+                    // Play another beep to signify ready
+                    playTypeSound();
+                    
+                    // Start typing
+                    setTimeout(typeMessage, 400);
+                }, 800); // 800ms delay after spinner hides
+            }, 2000); // 2s loading duration
+            
+            powerButton.style.pointerEvents = 'none';
+        });
+    }
+    
+    
+    // Phase 3: Typing the message
+    function typeMessage() {
+        if (charIndex < message.length) {
+            const char = message.charAt(charIndex);
+            typedElement.textContent += char;
+            charIndex++;
+            
+            // Play sound if not space
+            if (char !== ' ') {
+                playTypeSound();
+            }
+            
+            // Determine delay for dramatic pacing
+            let delay = 50 + Math.random() * 50; // normal typing speed
+            
+            if (char === '.') {
+                delay = 400; // long pause for periods/ellipses
+            } else if (char === ',' || char === '?') {
+                delay = 300; // medium pause
+            }
+            
+            setTimeout(typeMessage, delay);
+        } else {
+            // Typing finished
+            setTimeout(() => {
+                proceedPrompt.classList.remove('hidden');
+            }, 2500); // Wait 2.5 seconds before showing prompt
+        }
+    }
+    
+    // Phase 4 & 5: Proceed & Transition
+    proceedPrompt.addEventListener('click', (e) => {
+        e.stopPropagation();
+        
+        playGlitchSound();
+        
+        document.body.classList.add('system-glitch');
+        flashOverlay.style.opacity = '1';
+        proceedPrompt.style.pointerEvents = 'none';
+        
+        setTimeout(() => {
+            flashOverlay.style.opacity = '0';
+        }, 150);
+        
+        setTimeout(() => {
+            document.body.style.transition = 'opacity 1s ease';
+            document.body.style.opacity = '0';
+            
+            // Redirect to Initialize System screen (now loading.html)
+            setTimeout(() => {
+                window.location.href = 'loading.html';
+            }, 1000);
+        }, 500);
+    });
+
+});

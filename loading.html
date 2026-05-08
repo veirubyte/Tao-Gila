@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TAO-GILA | System Initialization</title>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Creepster&family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    
+    <!-- Stylesheets -->
+    <link rel="stylesheet" href="css/onboarding.css">
+</head>
+<body>
+    <!-- Audio -->
+    <audio id="whisper-audio" src="assets/Video Project%204.m4a" loop></audio>
+    <!-- Background Layer -->
+    <div class="background-container" id="bg-container">
+        <div class="bg-image"></div>
+        <div class="fog-layer fog-back"></div>
+        <div class="fog-layer fog-front"></div>
+        <div class="vignette"></div>
+        <div class="scanlines"></div>
+        <!-- Particle Engine Canvas -->
+        <canvas id="particle-canvas"></canvas>
+    </div>
+
+    <!-- Main Content Interface -->
+    <div class="interface-container" id="interface-container">
+        
+        <header>
+            <h1 class="title-glitch" data-text="TAO-GILA">TAO-GILA</h1>
+            <div class="subtitle-container">
+                <span id="subtitle-text"></span><span class="cursor">_</span>
+            </div>
+        </header>
+
+        <main>
+            <div class="holographic-panel" id="holo-panel">
+                <div class="coin-container" id="three-coin-container">
+                    <!-- Three.js canvas will be injected here -->
+                </div>
+            </div>
+        </main>
+
+        <footer>
+            <button id="init-btn" class="cyber-btn">
+                <span class="btn-text">Are you ready?</span>
+                <span class="btn-glitch"></span>
+            </button>
+        </footer>
+
+    </div>
+
+    <!-- Click-to-Enter Overlay Removed. Prologue page handles audio unlocking. -->
+
+    <!-- Initialization Flash Overlay -->
+    <div class="flash-overlay" id="flash"></div>
+
+    <!-- Three.js Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Scripts -->
+    <script src="js/onboarding.js"></script>
+</body>
+</html>
