@@ -143,7 +143,17 @@
     var hm=$('hud-map'); if(hm) hm.classList.toggle('hidden',!hasMap);
   }
   function showHUD() { if(hud){hud.classList.remove('hidden');updateHUD();} }
-  function takeDmg(n) { playerHP=Math.max(0,playerHP-n); updateHUD(); return playerHP<=0; }
+  function takeDmg(n) {
+    playerHP=Math.max(0,playerHP-n); updateHUD();
+    if(playerHP<=0){
+      if(hasCharm){
+        hasCharm=false; playerHP=1; updateHUD();
+        return 'charm_saved';
+      }
+      return true;
+    }
+    return false;
+  }
   function heal(n) { playerHP=Math.min(maxHP,playerHP+n); updateHUD(); }
 
   /* ---------- PROCEDURAL TEXTURES ---------- */
@@ -212,9 +222,9 @@
   var BLDGS = [
     {id:'home', x:0, z:5, w:4, d:3, name:"Your House", type:'safe', icon:'house'},
     {id:'tikbalang', x:-12, z:-20, w:4, d:3, name:"Bahay ni Mang Teban", type:'monster', monster:'tikbalang', icon:'hut'},
-    {id:'sarisari', x:10, z:-45, w:4, d:3, name:"Sari-Sari Store", type:'store', icon:'store'},
+    {id:'manananggal', x:10, z:-45, w:4, d:3, name:"Old Chapel", type:'monster', monster:'manananggal', icon:'cross'},
     {id:'tiyanak', x:-15, z:-70, w:4, d:3, name:"Abandoned School", type:'monster', monster:'tiyanak', icon:'school'},
-    {id:'manananggal', x:8, z:-95, w:4, d:3, name:"Old Chapel", type:'monster', monster:'manananggal', icon:'cross'},
+    {id:'sarisari', x:8, z:-95, w:4, d:3, name:"Sari-Sari Store", type:'store', icon:'store'},
     {id:'kapre', x:-10, z:-120, w:4, d:3, name:"Fisherman's Shack", type:'monster', monster:'kapre', icon:'shack'},
     {id:'mansion', x:0, z:-155, w:6, d:4, name:"The Stick Mansion", type:'boss', icon:'mansion'},
   ];

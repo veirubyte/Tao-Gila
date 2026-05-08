@@ -482,7 +482,10 @@ function fleeBattle(){
     return;
   }
   G.trans=true; snd('wrong');
-  G.takeDmg(1);
+  var fleeResult = G.takeDmg(1);
+  if(fleeResult === 'charm_saved'){
+    snd('glitch');
+  }
   hide(G.battleUI()); hideBattleCoin(); hide(G.batChoices()); hide(G.batResult());
   G.fadeOv().classList.add('active');
   setTimeout(function(){
@@ -512,7 +515,7 @@ function makeChoice(choice){
 
 /* ---- DODGE MINI-GAME ---- */
 function startDodgeGame() {
-  G.dodgeActive = true; G.dodgeTimer = 8.5;
+  G.dodgeActive = true; G.dodgeTimer = 7.5;
   // Numbers 1-6 always, player must click in ascending order
   var seq = [1, 2, 3, 4, 5, 6];
   G.dodgeTarget = [].concat(seq);
@@ -551,8 +554,15 @@ function dodgeSuccess() {
 function dodgeFail() {
   if(!G.dodgeActive) return;
   G.dodgeActive = false; hide(G.dodgeUI()); snd('wrong');
-  var mon = G.curMonster; var dead=G.takeDmg(1);
-  if(dead){playerDeath();return;}
+  var mon = G.curMonster; var result=G.takeDmg(1);
+  if(result === 'charm_saved'){
+    snd('glitch');
+    G.typeWrite(G.batText(), "The charm glows and shatters! It saved you... make sure you never miss a dodge again.", 30, function(){
+      G.battleActive=true; show(G.batChoices());
+    });
+    return;
+  }
+  if(result === true){playerDeath();return;}
   G.typeWrite(G.batText(), mon.name+": "+mon.taunt[Math.min(G.turnCount-1,mon.taunt.length-1)], 30, function(){
     G.battleActive=true; show(G.batChoices());
   });
@@ -585,6 +595,11 @@ function finishWinBattleReturn(mid) {
   }
   setTimeout(function(){G.fadeOv().classList.remove('active');G.trans=false;},400);
 }
+function closeInstinctUI() {
+  hide(document.getElementById('coin-instinct-ui'));
+  snd('click');
+  G.battleActive = true; show(G.batChoices());
+}
 function closeMapAcquired() {
   if(G.trans)return; G.trans=true; snd('click');
   G.fadeOv().classList.add('active');
@@ -594,16 +609,21 @@ function closeMapAcquired() {
   },500);
 }
 function playerDeath(){
-  G.battleActive=false; hide(G.battleUI()); hideBattleCoin(); hide(G.batChoices());
+  G.battleActive=false; hide(G.battleUI()); hideBattleCoin(); hide(G.batChoices()); hide(G.dodgeUI());
+  G.dodgeActive = false;
   G.deathScreen().classList.remove('hidden');
   setTimeout(function(){G.deathScreen().classList.add('visible');},50);
   setTimeout(function(){
     G.resetForDeath(); G.updateHUD();
-    G.curScene=G.sceneTown; G.cam.position.set(0,G.EYE,6); G.yaw=Math.PI; G.pitch=0;
-    G.state=S.TOWN_WALK; G.curMonster=null; G.nearBldgId=null;
+    // Return to bedroom and replay awakening
+    G.curScene=G.sceneBed;
+    G.state=S.ANIM; G.curMonster=null; G.nearBldgId=null;
+    toggleWhisper(false);
     G.deathScreen().classList.remove('visible');
-    toggleWhisper(true);
-    setTimeout(function(){G.deathScreen().classList.add('hidden');G.fadeOv().classList.remove('active');G.trans=false;},800);
+    setTimeout(function(){
+      G.deathScreen().classList.add('hidden');
+      startAwakening();
+    },800);
   },3500);
 }
 
@@ -636,7 +656,7 @@ function leaveStore(){
   G.fadeOv().classList.add('active');
   setTimeout(function(){
     G.curScene=G.sceneTown;
-    var b=G.BLDGS[2]; G.cam.position.set(b.x,G.EYE,b.z+b.d/2+2); G.yaw=0; G.pitch=0;
+    var b=null;for(var si=0;si<G.BLDGS.length;si++){if(G.BLDGS[si].id==='sarisari'){b=G.BLDGS[si];break;}} if(!b)b=G.BLDGS[2]; G.cam.position.set(b.x,G.EYE,b.z+b.d/2+2); G.yaw=0; G.pitch=0;
     G.state=S.TOWN_WALK; G.nearBldgId=null;
     toggleWhisper(true);
     setTimeout(function(){G.fadeOv().classList.remove('active');G.trans=false;},400);
@@ -685,6 +705,8 @@ function updateTown(){
     ud.embers.material.opacity=0.4+Math.sin(t*0.5)*0.2;
   }
 }
+var lastCoinFace = 0; // 0 = heads, Math.PI = tails
+var coinLanding = false, coinLandTarget = 0, coinLandStart = 0, coinLandT = 0;
 function updateBattle(){
   if(!batCoinGroup)return;
   var cg=batCoinGroup;
@@ -694,7 +716,7 @@ function updateBattle(){
     cg.position.y=1.0+Math.sin(G.coinPhase*3)*0.4*(1-G.coinPhase*0.3);
     if(G.coinVel<0.02){
       G.coinFlipping=false;
-      // Snap coin to the nearest flat face based on where it naturally landed
+      // Determine result based on natural landing position
       var rawAngle = G.coinAngle % (Math.PI*2);
       if(rawAngle < 0) rawAngle += Math.PI*2;
       
@@ -702,35 +724,33 @@ function updateBattle(){
       var actual, correct;
       
       if(isEdge) {
-        // Boss edge: force coin on edge
-        cg.rotation.x = Math.PI/2;
+        coinLandTarget = Math.PI/2;
         actual = 'edge';
         correct = false;
         G.coinResult = 'edge';
       } else {
-        // Read the natural landing: front hemisphere = heads, back hemisphere = tails
-        // rawAngle near 0 or 2*PI = heads face showing, near PI = tails face showing
         if(rawAngle < Math.PI/2 || rawAngle > Math.PI*3/2) {
-          // Coin naturally landed closer to heads — snap to exact heads
-          cg.rotation.x = 0;
+          coinLandTarget = 0;
           actual = 'heads';
         } else {
-          // Coin naturally landed closer to tails — snap to exact tails
-          cg.rotation.x = Math.PI;
+          coinLandTarget = Math.PI;
           actual = 'tails';
         }
         correct = (G.coinChoice === actual);
         G.coinResult = correct ? 'correct' : 'wrong';
       }
       
-      cg.rotation.y=0; cg.rotation.z=0;
-      cg.position.y=0;
-      coinHoldTime=1.5; // Hold for 1.5 seconds to show result
+      // Remember last face for idle
+      if(!isEdge) lastCoinFace = coinLandTarget;
+      
+      // Start smooth landing interpolation
+      coinLanding = true;
+      coinLandStart = G.coinAngle;
+      coinLandT = 0;
       
       // Set up the callback with the now-determined result
       var mon = G.curMonster;
       G.coinCB = function(){
-        // Flash result
         G.batResult().textContent = isEdge ? 'EDGE!' : correct ? 'HIT!' : 'MISS!';
         G.batResult().className = G.coinResult;
         show(G.batResult());
@@ -760,6 +780,31 @@ function updateBattle(){
         }, 1200);
       };
     }
+  } else if(coinLanding){
+    // Smooth lerp to the flat target angle
+    coinLandT += 0.04;
+    if(coinLandT >= 1) coinLandT = 1;
+    // easeOutCubic
+    var ease = 1 - Math.pow(1 - coinLandT, 3);
+    // Normalize start angle to closest revolution of target
+    var diff = coinLandTarget - coinLandStart;
+    // Take shortest angular path (within one full rotation forward)
+    var fullRots = Math.floor(coinLandStart / (Math.PI*2));
+    var snapTarget = fullRots * Math.PI*2 + coinLandTarget;
+    // Ensure we go forward to the target, not backward
+    if(snapTarget < coinLandStart) snapTarget += Math.PI*2;
+    
+    cg.rotation.x = coinLandStart + (snapTarget - coinLandStart) * ease;
+    cg.rotation.y = 0; cg.rotation.z = 0;
+    // Ease position down
+    cg.position.y = cg.position.y * (1 - ease);
+    
+    if(coinLandT >= 1){
+      coinLanding = false;
+      cg.rotation.x = coinLandTarget;
+      cg.position.y = 0;
+      coinHoldTime = 1.5;
+    }
   } else if(coinHoldTime>0){
     // Coin is frozen showing result — count down
     coinHoldTime-=0.016;
@@ -768,8 +813,8 @@ function updateBattle(){
       if(G.coinCB){var cb=G.coinCB;G.coinCB=null;cb();}
     }
   } else {
-    // Keep coin facing flat toward the player — only bob vertically, no Y spin
-    cg.rotation.set(0, 0, 0);
+    // Keep coin showing last result face — bob vertically
+    cg.rotation.set(lastCoinFace, 0, 0);
     batCoinMesh.rotation.x = Math.PI/2;
     cg.position.y=Math.sin(Date.now()*0.002)*0.1;
   }
@@ -781,6 +826,12 @@ function bind(){
   window.addEventListener('keydown',function(e){
     G.keys[e.key]=true; G.unlockAudio();
     if(e.key==='x'||e.key==='X'){
+      // Global: map acquired dismiss (works in any state)
+      var ma=document.getElementById('map-acquired-ui');
+      if(ma&&!ma.classList.contains('hidden')){closeMapAcquired();return;}
+      // Global: instinct note dismiss
+      var inst=document.getElementById('coin-instinct-ui');
+      if(inst&&!inst.classList.contains('hidden')){closeInstinctUI();return;}
       // Bedroom: table inspect
       if(G.state===S.BED_NEAR_T&&!G.trans)startDown();
       // Bedroom: door enter
@@ -795,8 +846,6 @@ function bind(){
         if(pu&&!pu.classList.contains('hidden')){pickupCoin();return;}
         var ca=document.getElementById('coin-acquired-ui');
         if(ca&&!ca.classList.contains('hidden')){closeAcquiredUI();return;}
-        var ma=document.getElementById('map-acquired-ui');
-        if(ma&&!ma.classList.contains('hidden')){closeMapAcquired();return;}
       }
     }
     if((e.key==='m'||e.key==='M') && G.hasMap && (G.state===S.TOWN_WALK||G.state===S.TOWN_NEAR)){
@@ -811,7 +860,8 @@ function bind(){
       snd('click');
       initBattleCoin();
       G.batText().innerHTML = '';
-      G.battleActive = true; show(G.batChoices());
+      // Show instinct note instead of immediately activating battle
+      show(document.getElementById('coin-instinct-ui'));
     }
     if(e.key==='Escape'){
       if(G.mapUI() && !G.mapUI().classList.contains('hidden')) { G.mapUI().classList.add('hidden'); }
@@ -842,6 +892,8 @@ function bind(){
   if(G.btnPickup()) G.btnPickup().addEventListener('click',function(){if(!G.trans)pickupCoin();});
   if(G.btnContinueCoin()) G.btnContinueCoin().addEventListener('click',function(){if(!G.trans)closeAcquiredUI();});
   if(G.btnContinueMap()) G.btnContinueMap().addEventListener('click',function(){if(!G.trans)closeMapAcquired();});
+  var btnInst=document.getElementById('btn-continue-instinct');
+  if(btnInst) btnInst.addEventListener('click',function(){closeInstinctUI();});
   if(G.btnHeal()) G.btnHeal().addEventListener('click',storeHeal);
   if(G.btnCharm()) G.btnCharm().addEventListener('click',storeBuyCharm);
   if(G.btnLeave()) G.btnLeave().addEventListener('click',leaveStore);
@@ -862,7 +914,7 @@ function loop(){
   updateBedroom(); updateTown(); updateBattle();
   if(G.dodgeActive) {
     G.dodgeTimer -= 0.016;
-    if(G.dodgeTimerBar()) G.dodgeTimerBar().style.width = Math.max(0, (G.dodgeTimer/8.5)*100) + '%';
+    if(G.dodgeTimerBar()) G.dodgeTimerBar().style.width = Math.max(0, (G.dodgeTimer/7.5)*100) + '%';
     if(G.dodgeTimer <= 0) dodgeFail();
   }
   if(G.curScene&&G.cam&&G.ren)G.ren.render(G.curScene,G.cam);

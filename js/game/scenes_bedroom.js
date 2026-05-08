@@ -62,8 +62,7 @@
     for(var i=0;i<3;i++){
       var tr=new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.5,6,5),new THREE.MeshStandardMaterial({color:0x0a0705}));
       tr.position.set((Math.random()-0.5)*8,-2,-4-Math.random()*2);
-      var lv=new THREE.Mesh(new THREE.SphereGeometry(2,5,5),new THREE.MeshStandardMaterial({color:0x1a0e08}));
-      lv.position.set(tr.position.x,1.5,tr.position.z); winG.add(tr); winG.add(lv);
+      winG.add(tr);
     }
     winG.position.set(-5.9,2.5,0); winG.rotation.y=Math.PI/2; sc.add(winG);
     // Moonlight
@@ -257,7 +256,7 @@
     boG.position.set(5.9,2.5,-3); boG.rotation.z=0.3; sc.add(boG);
 
     // 16. Dried herbs
-    var hbG=new THREE.Group(); var hbM=new THREE.MeshStandardMaterial({color:0x2a3a1a});
+    var hbG=new THREE.Group(); var hbM=new THREE.MeshStandardMaterial({color:0x2a1e14});
     for(var i=0;i<4;i++){
       var stem=new THREE.Mesh(new THREE.CylinderGeometry(0.008,0.008,0.6),hbM);
       stem.position.set((i-1.5)*0.1,0,0); hbG.add(stem);

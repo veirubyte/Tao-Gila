@@ -222,6 +222,10 @@
       
       // Door area (dark opening)
       g.add(mk(new THREE.BoxGeometry(0.8, 1.6, 0.12), new THREE.MeshStandardMaterial({color:0x050302}), [0, stiltH + 0.8, b.d/2 + 0.05]));
+      // Interior blocking wall (prevents seeing into empty building)
+      g.add(mk(new THREE.PlaneGeometry(b.w, h), new THREE.MeshStandardMaterial({color:0x030201, side:THREE.DoubleSide}), [0, h/2, b.d/2 - 0.3]));
+      // Interior floor (dark)
+      g.add(mk(new THREE.PlaneGeometry(b.w, b.d), new THREE.MeshStandardMaterial({color:0x030201}), [0, stiltH + 0.05, 0], [-Math.PI/2, 0, 0]));
 
       return {wy:wy, win:win};
     }
@@ -462,11 +466,11 @@
       }
     });
     // Add random edge trees (further from center, avoiding buildings)
-    for(var i=0;i<5;i++){ // Reduced from 15 to 5
+    for(var i=0;i<15;i++){
       var tx = (Math.random()>0.5 ? 1 : -1) * (12 + Math.random() * 15);
       var tz = 10 - Math.random() * 180;
       if (tooCloseToBuilding(tx, tz, 8)) continue;
-      if (tooCloseToTrail(tx, tz, 10)) continue; // Ensure strictly off the road
+      if (tooCloseToTrail(tx, tz, 8)) continue;
       spawnTree(tx, tz);
     }
 
@@ -553,6 +557,107 @@
       log.rotation.z = Math.PI/2; // Lay on side
       log.rotation.y = Math.random()*Math.PI;
       sc.add(log);
+    }
+
+    // Broken Tricycle (roadside prop)
+    (function(){
+      var segIdx = Math.floor(G.TRAIL_POINTS.length * 0.35);
+      var pt = G.TRAIL_POINTS[segIdx];
+      var triX = pt.x + (pt.x > 0 ? 5 : -5);
+      var triZ = pt.z;
+      if(!tooCloseToBuilding(triX, triZ, 4)){
+        var triG = new THREE.Group();
+        var rustM = new THREE.MeshStandardMaterial({color:0x2a1a10, metalness:0.5, roughness:0.8});
+        var darkM = new THREE.MeshStandardMaterial({color:0x0a0806, roughness:0.9});
+        // Frame
+        triG.add(mk(new THREE.CylinderGeometry(0.04,0.04,2.0,5), rustM, [0,0.5,0], [0,0,Math.PI/2]));
+        triG.add(mk(new THREE.CylinderGeometry(0.04,0.04,1.5,5), rustM, [-0.6,0.8,0], [0,0,0.6]));
+        triG.add(mk(new THREE.CylinderGeometry(0.04,0.04,1.2,5), rustM, [0.4,0.5,-0.4], [Math.PI/2,0,0]));
+        // Wheels (2 back, 1 front - all flat/tilted)
+        triG.add(mk(new THREE.TorusGeometry(0.25,0.04,6,12), darkM, [-1.0,0.25,0.3], [Math.PI/2+0.15,0,0]));
+        triG.add(mk(new THREE.TorusGeometry(0.25,0.04,6,12), darkM, [-1.0,0.25,-0.3], [Math.PI/2-0.1,0,0]));
+        triG.add(mk(new THREE.TorusGeometry(0.3,0.04,6,12), darkM, [1.0,0.3,0], [Math.PI/2,0.2,0]));
+        // Passenger box (battered)
+        triG.add(mk(new THREE.BoxGeometry(1.0,0.8,0.9), darkM, [-0.5,0.7,0]));
+        // Handlebars
+        triG.add(mk(new THREE.CylinderGeometry(0.02,0.02,0.5,4), rustM, [0.9,1.0,0], [0,0,Math.PI/2]));
+        triG.position.set(triX, 0, triZ);
+        triG.rotation.y = Math.random() * Math.PI;
+        triG.rotation.z = 0.1; // slightly tilted over
+        sc.add(triG);
+      }
+    })();
+
+    // Fallen Sign Posts (3 scattered)
+    var signWood = new THREE.MeshStandardMaterial({color:0x15100a, roughness:0.95});
+    var signBoard = new THREE.MeshStandardMaterial({color:0x1a1208, roughness:0.9});
+    for(var si=0; si<3; si++){
+      var sSegIdx = Math.floor(Math.random() * (G.TRAIL_POINTS.length - 1));
+      var stt = Math.random();
+      var sA = G.TRAIL_POINTS[sSegIdx], sB = G.TRAIL_POINTS[sSegIdx + 1];
+      var sx = sA.x + (sB.x - sA.x) * stt + (Math.random() > 0.5 ? 1 : -1) * (4 + Math.random() * 4);
+      var sz = sA.z + (sB.z - sA.z) * stt;
+      if(tooCloseToBuilding(sx, sz, 5)) continue;
+      var signG = new THREE.Group();
+      // Post (tilted/fallen)
+      signG.add(mk(new THREE.CylinderGeometry(0.06,0.08,2.5,5), signWood, [0,1.25,0]));
+      // Board
+      signG.add(mk(new THREE.BoxGeometry(0.8,0.4,0.04), signBoard, [0,2.2,0]));
+      signG.position.set(sx, 0, sz);
+      signG.rotation.z = 0.3 + Math.random() * 0.5; // leaning
+      signG.rotation.y = Math.random() * Math.PI;
+      sc.add(signG);
+    }
+
+    // Overturned Wooden Cart
+    (function(){
+      var segIdx = Math.floor(G.TRAIL_POINTS.length * 0.6);
+      var pt = G.TRAIL_POINTS[segIdx];
+      var cartX = pt.x + (pt.x > 0 ? -6 : 6);
+      var cartZ = pt.z + (Math.random()-0.5) * 4;
+      if(!tooCloseToBuilding(cartX, cartZ, 5)){
+        var cartG = new THREE.Group();
+        var cartWood = new THREE.MeshStandardMaterial({color:0x1a1008, roughness:0.9});
+        // Cart body (overturned)
+        cartG.add(mk(new THREE.BoxGeometry(1.8,0.08,1.0), cartWood, [0,0.5,0]));
+        cartG.add(mk(new THREE.BoxGeometry(1.8,0.5,0.06), cartWood, [0,0.75,0.47]));
+        cartG.add(mk(new THREE.BoxGeometry(1.8,0.5,0.06), cartWood, [0,0.75,-0.47]));
+        cartG.add(mk(new THREE.BoxGeometry(0.06,0.5,1.0), cartWood, [0.87,0.75,0]));
+        cartG.add(mk(new THREE.BoxGeometry(0.06,0.5,1.0), cartWood, [-0.87,0.75,0]));
+        // Wheels
+        var wheelM = new THREE.MeshStandardMaterial({color:0x222222, roughness:0.8});
+        cartG.add(mk(new THREE.TorusGeometry(0.3,0.04,6,12), wheelM, [0.9,0.3,0.55], [Math.PI/2,0,0]));
+        cartG.add(mk(new THREE.TorusGeometry(0.3,0.04,6,12), wheelM, [-0.9,0.3,0.55], [Math.PI/2,0,0]));
+        // Handle
+        cartG.add(mk(new THREE.CylinderGeometry(0.03,0.03,1.5,4), cartWood, [0,0.5,1.2], [Math.PI/2,0,0]));
+        cartG.position.set(cartX, 0, cartZ);
+        cartG.rotation.y = Math.random() * Math.PI;
+        cartG.rotation.z = 0.4; // tipped over
+        sc.add(cartG);
+      }
+    })();
+
+    // Broken Fence Segments (near buildings)
+    var fenceM = new THREE.MeshStandardMaterial({color:0x151008, roughness:0.95});
+    for(var fi=0; fi<5; fi++){
+      var fb = G.BLDGS[Math.floor(Math.random() * G.BLDGS.length)];
+      var fx = fb.x + (Math.random() > 0.5 ? 1 : -1) * (fb.w/2 + 2 + Math.random()*2);
+      var fz = fb.z + (Math.random()-0.5) * 4;
+      if(tooCloseToTrail(fx, fz, 3)) continue;
+      var fenceG = new THREE.Group();
+      var pickets = 3 + Math.floor(Math.random()*3);
+      for(var fp=0; fp<pickets; fp++){
+        var ph = 0.6 + Math.random()*0.4;
+        var picket = mk(new THREE.BoxGeometry(0.06, ph, 0.04), fenceM, [fp*0.2, ph/2, 0]);
+        picket.rotation.z = (Math.random()-0.5)*0.15;
+        fenceG.add(picket);
+      }
+      // Horizontal rails (some missing)
+      if(Math.random()>0.3) fenceG.add(mk(new THREE.BoxGeometry(pickets*0.2, 0.04, 0.04), fenceM, [pickets*0.1-0.1, 0.3, 0]));
+      if(Math.random()>0.5) fenceG.add(mk(new THREE.BoxGeometry(pickets*0.2, 0.04, 0.04), fenceM, [pickets*0.1-0.1, 0.7, 0]));
+      fenceG.position.set(fx, 0, fz);
+      fenceG.rotation.y = Math.random() * Math.PI;
+      sc.add(fenceG);
     }
 
     // Mist/Dust Particles (replaces bright embers)
