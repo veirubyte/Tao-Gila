@@ -441,6 +441,7 @@ function enterHouse(){
 function startBattle(mid){
   G.trans=true; snd('glitch'); toggleWhisper(false);
   G.fadeOv().classList.add('active');
+  snd('enter_' + mid);
   var mon=G.MON[mid]; G.curMonster=mon; G.monsterHP=mon.hp; G.battleActive=false; G.turnCount=0;
   // Set battle room colors
   if(G.sceneBattle.userData.light1){G.sceneBattle.userData.light1.color.setHex(mon.color);G.sceneBattle.userData.light2.color.setHex(mon.color);}
@@ -515,9 +516,9 @@ function makeChoice(choice){
 
 /* ---- DODGE MINI-GAME ---- */
 function startDodgeGame() {
-  G.dodgeActive = true; G.dodgeTimer = 7.5;
-  // Numbers 1-6 always, player must click in ascending order
-  var seq = [1, 2, 3, 4, 5, 6];
+  G.dodgeActive = true; G.dodgeTimer = 8;
+  // Numbers 1-5 always, player must click in ascending order
+  var seq = [1, 2, 3, 4, 5];
   G.dodgeTarget = [].concat(seq);
   var scramble = [].concat(seq);
   // Fisher-Yates shuffle
@@ -553,7 +554,7 @@ function dodgeSuccess() {
 }
 function dodgeFail() {
   if(!G.dodgeActive) return;
-  G.dodgeActive = false; hide(G.dodgeUI()); snd('wrong');
+  G.dodgeActive = false; hide(G.dodgeUI()); snd('player_hit');
   var mon = G.curMonster; var result=G.takeDmg(1);
   if(result === 'charm_saved'){
     snd('glitch');
@@ -629,7 +630,7 @@ function playerDeath(){
 
 /* ---- STORE ---- */
 function openStore(){
-  G.trans=true; snd('click'); G.fadeOv().classList.add('active');
+  G.trans=true; snd('click'); snd('enter_store'); G.fadeOv().classList.add('active');
   toggleWhisper(false);
   setTimeout(function(){
     G.curScene=G.sceneStore; G.cam.position.set(0,G.EYE,2); G.yaw=0; G.pitch=0;
@@ -760,7 +761,7 @@ function updateBattle(){
           hide(G.batResult()); G.monImg().classList.remove('hit');
           G.turnCount++;
           if(correct){
-            G.monsterHP--; updateMonHP();
+            G.monsterHP--; updateMonHP(); snd('hit_' + mon.id);
             if(G.monsterHP<=0){
               G.typeWrite(G.batText(), mon.name+": "+mon.death, 30, function(){
                 setTimeout(function(){ winBattle(); }, 1500);
@@ -914,7 +915,7 @@ function loop(){
   updateBedroom(); updateTown(); updateBattle();
   if(G.dodgeActive) {
     G.dodgeTimer -= 0.016;
-    if(G.dodgeTimerBar()) G.dodgeTimerBar().style.width = Math.max(0, (G.dodgeTimer/7.5)*100) + '%';
+    if(G.dodgeTimerBar()) G.dodgeTimerBar().style.width = Math.max(0, (G.dodgeTimer/8)*100) + '%';
     if(G.dodgeTimer <= 0) dodgeFail();
   }
   if(G.curScene&&G.cam&&G.ren)G.ren.render(G.curScene,G.cam);

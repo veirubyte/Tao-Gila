@@ -169,12 +169,86 @@ html, body { width:100%; height:100%; overflow:hidden; background:#000; user-sel
 #ending-ui { position:absolute; inset:0; z-index:15; display:flex; flex-direction:column; align-items:center; justify-content:center; transition:opacity .6s ease }
 #ending-ui.hidden { display:none !important }
 #ending-text-box { font-family:var(--mono); font-size:clamp(1rem,2vw,1.5rem); color:#ccc; text-align:center; max-width:600px; line-height:1.8 }
-.credits { text-align:center }
+/* Credits — cinematic reveal */
+.credits {
+  text-align:center;
+  position:absolute; inset:0;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  background: radial-gradient(ellipse at center, rgba(20,10,2,.92) 0%, rgba(0,0,0,.97) 70%);
+  z-index:5;
+}
 .credits.hidden { display:none }
-.credits-title { font-family:var(--title); font-size:clamp(3rem,6vw,5rem); color:#ccc; margin-bottom:10px }
-.credits-sub { font-family:var(--pixel); font-size:12px; color:#888; letter-spacing:5px; margin-bottom:5px }
-.credits-by { font-family:var(--mono); font-size:1rem; color:#666; margin-bottom:30px }
-#credits-coin { width:200px; height:200px; margin:0 auto }
+
+.credits-title {
+  font-family:var(--title);
+  font-size:clamp(4rem,8vw,7rem);
+  color:#fff;
+  margin-bottom:12px;
+  letter-spacing:6px;
+  text-shadow:
+    0 0 20px rgba(255,204,0,.6),
+    0 0 60px rgba(255,170,51,.3),
+    0 4px 12px rgba(0,0,0,.8);
+  animation: creditsReveal 2s ease-out both;
+}
+.credits-sub {
+  font-family:var(--pixel);
+  font-size:clamp(14px, 2vw, 20px);
+  color:var(--amber);
+  letter-spacing:8px;
+  text-transform:uppercase;
+  margin-bottom:12px;
+  text-shadow: 0 0 12px rgba(212,163,115,.5);
+  animation: creditsReveal 2s ease-out 0.6s both;
+}
+.credits-by {
+  font-family:var(--mono);
+  font-size:clamp(1rem, 1.5vw, 1.25rem);
+  color:rgba(255,255,255,.75);
+  letter-spacing:3px;
+  margin-bottom:40px;
+  text-shadow: 0 0 8px rgba(255,255,255,.15);
+  animation: creditsReveal 2s ease-out 1.2s both;
+}
+#credits-coin {
+  width:200px; height:200px; margin:0 auto;
+  position:relative;
+  animation: creditsReveal 2s ease-out 1.8s both, coinGlow 4s ease-in-out 3.6s infinite alternate;
+}
+#credits-coin::after {
+  content:'';
+  position:absolute; inset:-30px;
+  border-radius:50%;
+  background:radial-gradient(circle, rgba(255,204,0,.15) 0%, transparent 70%);
+  pointer-events:none;
+  animation: coinGlow 4s ease-in-out 3.6s infinite alternate;
+}
+
+.credits-divider {
+  width:120px; height:2px;
+  margin:0 auto 16px;
+  background: linear-gradient(90deg, transparent, var(--gold), transparent);
+  box-shadow: 0 0 12px rgba(255,204,0,.4);
+  animation: creditsReveal 2s ease-out 0.3s both;
+}
+.credits-thanks {
+  font-family:var(--pixel);
+  font-size:clamp(10px, 1.2vw, 14px);
+  color:rgba(255,255,255,.35);
+  letter-spacing:6px;
+  text-transform:uppercase;
+  margin-top:30px;
+  animation: creditsReveal 2s ease-out 2.4s both;
+}
+
+@keyframes creditsReveal {
+  0% { opacity:0; transform:translateY(30px); filter:blur(6px); }
+  100% { opacity:1; transform:translateY(0); filter:blur(0); }
+}
+@keyframes coinGlow {
+  0% { filter:drop-shadow(0 0 10px rgba(255,204,0,.2)); }
+  100% { filter:drop-shadow(0 0 30px rgba(255,204,0,.5)); }
+}
 
 /* Death Screen */
 #death-screen { position:fixed; inset:0; background:#000; z-index:100; display:flex; align-items:center; justify-content:center; opacity:0; transition:opacity 2s ease }

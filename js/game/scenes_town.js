@@ -178,22 +178,61 @@
       var pD = 1.0; // porch depth
       g.add(mk(new THREE.BoxGeometry(b.w, 0.1, b.d + pD), woodM, [0, stiltH, pD/2]));
 
-      // Walls
+      // Hybrid Walls (Concrete bottom for store/mansion)
       var wallH = h - stiltH;
       var wy = stiltH + wallH/2;
-      g.add(mk(new THREE.BoxGeometry(b.w, wallH, 0.1), wallM, [0, wy, b.d/2])); // Front
-      g.add(mk(new THREE.BoxGeometry(b.w, wallH, 0.1), wallM, [0, wy, -b.d/2])); // Back
-      g.add(mk(new THREE.BoxGeometry(0.1, wallH, b.d), wallM, [-b.w/2, wy, 0])); // Left
-      g.add(mk(new THREE.BoxGeometry(0.1, wallH, b.d), wallM, [b.w/2, wy, 0])); // Right
+      var useConcrete = (b.type === 'store' || b.id === 'mansion');
+      var concreteM = new THREE.MeshStandardMaterial({color:0x3a3530, roughness:1.0, bumpMap:wt(128,128,'3a3530'), bumpScale:0.2});
+      
+      if(useConcrete) {
+        var cH = wallH/2;
+        g.add(mk(new THREE.BoxGeometry(b.w, cH, 0.1), concreteM, [0, stiltH + cH/2, b.d/2]));
+        g.add(mk(new THREE.BoxGeometry(b.w, cH, 0.1), concreteM, [0, stiltH + cH/2, -b.d/2]));
+        g.add(mk(new THREE.BoxGeometry(0.1, cH, b.d), concreteM, [-b.w/2, stiltH + cH/2, 0]));
+        g.add(mk(new THREE.BoxGeometry(0.1, cH, b.d), concreteM, [b.w/2, stiltH + cH/2, 0]));
+        
+        g.add(mk(new THREE.BoxGeometry(b.w, cH, 0.1), wallM, [0, wy + cH/2, b.d/2]));
+        g.add(mk(new THREE.BoxGeometry(b.w, cH, 0.1), wallM, [0, wy + cH/2, -b.d/2]));
+        g.add(mk(new THREE.BoxGeometry(0.1, cH, b.d), wallM, [-b.w/2, wy + cH/2, 0]));
+        g.add(mk(new THREE.BoxGeometry(0.1, cH, b.d), wallM, [b.w/2, wy + cH/2, 0]));
+      } else {
+        g.add(mk(new THREE.BoxGeometry(b.w, wallH, 0.1), wallM, [0, wy, b.d/2])); // Front
+        g.add(mk(new THREE.BoxGeometry(b.w, wallH, 0.1), wallM, [0, wy, -b.d/2])); // Back
+        g.add(mk(new THREE.BoxGeometry(0.1, wallH, b.d), wallM, [-b.w/2, wy, 0])); // Left
+        g.add(mk(new THREE.BoxGeometry(0.1, wallH, b.d), wallM, [b.w/2, wy, 0])); // Right
+      }
+
+      // Silong Clutter
+      if(!useConcrete) {
+        var silongG = new THREE.Group();
+        // Firewood stack
+        var fwM = new THREE.MeshStandardMaterial({color:0x22150d, roughness:0.9});
+        for(var fx=0; fx<4; fx++) {
+          for(var fy=0; fy<3; fy++) {
+            if(Math.random()>0.3) {
+              var log = mk(new THREE.CylinderGeometry(0.06, 0.06, 0.8, 5), fwM, [fx*0.15 - 0.3, fy*0.12 + 0.06, 0]);
+              log.rotation.x = Math.PI/2;
+              log.rotation.y = (Math.random()-0.5)*0.1;
+              silongG.add(log);
+            }
+          }
+        }
+        silongG.position.set(-b.w/4, 0, 0);
+        // Old crate
+        var crateM = new THREE.MeshStandardMaterial({color:0x3a2518, roughness:0.9});
+        silongG.add(mk(new THREE.BoxGeometry(0.6, 0.5, 0.6), crateM, [b.w/2, 0.25, 0]));
+        g.add(silongG);
+      }
       
       // Porch roof supports
       g.add(mk(new THREE.CylinderGeometry(0.05,0.05,wallH,5), woodM, [-b.w/2 + 0.2, wy, b.d/2 + pD - 0.2]));
       g.add(mk(new THREE.CylinderGeometry(0.05,0.05,wallH,5), woodM, [b.w/2 - 0.2, wy, b.d/2 + pD - 0.2]));
 
-      // Roof (Gable style with larger overhang)
-      var r1 = new THREE.Mesh(new THREE.PlaneGeometry(b.w + 1.8, b.d/1.3 + pD), roofM);
+      // Roof (Corrugated Yero style)
+      var yeroM = new THREE.MeshStandardMaterial({color:0x4a2511, roughness:0.8, metalness:0.3, bumpMap:wt(128,128,'4a2511'), bumpScale:0.1});
+      var r1 = new THREE.Mesh(new THREE.PlaneGeometry(b.w + 1.8, b.d/1.3 + pD), yeroM);
       r1.position.set(0, h + (b.d/4), b.d/4 + pD/2); r1.rotation.x = -Math.PI/2 + 0.5; g.add(r1);
-      var r2 = new THREE.Mesh(new THREE.PlaneGeometry(b.w + 1.8, b.d/1.3), roofM);
+      var r2 = new THREE.Mesh(new THREE.PlaneGeometry(b.w + 1.8, b.d/1.3), yeroM);
       r2.position.set(0, h + (b.d/4), -b.d/4); r2.rotation.x = -Math.PI/2 - 0.5; g.add(r2);
       
       // Gable ends (triangles)
@@ -202,14 +241,20 @@
       var gableFront = new THREE.Mesh(gableG, wallM); gableFront.position.set(0, h, b.d/2); g.add(gableFront);
       var gableBack = new THREE.Mesh(gableG, wallM); gableBack.position.set(0, h, -b.d/2); gableBack.rotation.y = Math.PI; g.add(gableBack);
 
-      // Windows (Capiz style, broken)
-      var winM = new THREE.MeshStandardMaterial({color:0xddaa77, emissive:0x553311, roughness:0.4});
-      var win = mk(new THREE.PlaneGeometry(b.w*0.5, 0.8), winM, [0, wy+0.2, b.d/2+0.06]);
-      var gridM = new THREE.MeshBasicMaterial({color:0x0a0604});
-      win.add(mk(new THREE.PlaneGeometry(b.w*0.5, 0.04), gridM, [0,0,0.01]));
-      win.add(mk(new THREE.PlaneGeometry(0.04, 0.8), gridM, [0,0,0.01]));
-      win.add(mk(new THREE.PlaneGeometry(0.04, 0.8), gridM, [-b.w*0.15,0,0.01]));
-      win.add(mk(new THREE.PlaneGeometry(0.04, 0.8), gridM, [b.w*0.15,0,0.01]));
+      // Windows (Jalousie slats, broken/missing)
+      var win = new THREE.Group();
+      win.position.set(0, wy+0.2, b.d/2+0.06);
+      var slatM = new THREE.MeshStandardMaterial({color:0x1a2a3a, transparent:true, opacity:0.6, roughness:0.2});
+      for(var sy=-0.35; sy<=0.35; sy+=0.15){
+        if(Math.random()>0.2) { // Some slats missing
+          var slat = mk(new THREE.PlaneGeometry(b.w*0.45, 0.12), slatM, [0, sy, 0]);
+          slat.rotation.x = -0.2; // tilted jalousie
+          win.add(slat);
+        }
+      }
+      var frM = new THREE.MeshBasicMaterial({color:0x0a0604});
+      win.add(mk(new THREE.PlaneGeometry(0.06, 0.8), frM, [-b.w*0.25, 0, 0]));
+      win.add(mk(new THREE.PlaneGeometry(0.06, 0.8), frM, [b.w*0.25, 0, 0]));
       g.add(win);
 
       // Stairs (broken and uneven)
@@ -255,18 +300,44 @@
         var wGlow=new THREE.PointLight(wCol,0.8,8);
         wGlow.position.set(0, parts.wy+0.2, b.d/2+0.5); g.add(wGlow);
         g.userData.glow=wGlow; g.userData.monsterId=b.monster||'diwata';
-        if(parts.win) parts.win.material.emissive.setHex(wCol);
+        if(parts.win) {
+          parts.win.children.forEach(function(c){
+            if(c.material && c.material.emissive) c.material.emissive.setHex(wCol);
+          });
+        }
       }
       
       if(b.type==='store'){
         var sGlow=new THREE.PointLight(0xffaa55,1.0,8); sGlow.position.set(0, parts.wy, b.d/2+1.0); g.add(sGlow);
         // Wide open front window for counter
         g.add(mk(new THREE.BoxGeometry(b.w*0.8, 0.8, 0.8), new THREE.MeshStandardMaterial({color:0x332211}), [0, parts.wy-0.2, b.d/2+0.2]));
-        // Remove standard capiz window for store, replace with open hole
+        // Bottles on counter
+        var botM = new THREE.MeshStandardMaterial({color:0x112211, transparent:true, opacity:0.7, roughness:0.2});
+        for(var i=0; i<3; i++) {
+          g.add(mk(new THREE.CylinderGeometry(0.04, 0.04, 0.2, 6), botM, [-0.5 + i*0.15, parts.wy + 0.3, b.d/2+0.2]));
+        }
+        // Remove standard window
         if(parts.win) g.remove(parts.win);
-        // Awning
-        var awn=new THREE.Mesh(new THREE.PlaneGeometry(b.w+0.8, 1.5),new THREE.MeshStandardMaterial({color:0x882211, side:THREE.DoubleSide}));
+        // Awning (corrugated metal)
+        var awn=new THREE.Mesh(new THREE.PlaneGeometry(b.w+0.8, 1.5),new THREE.MeshStandardMaterial({color:0x4a2511, roughness:0.8, metalness:0.3, bumpMap:wt(128,128,'4a2511'), bumpScale:0.1, side:THREE.DoubleSide}));
         awn.position.set(0, h-0.2, b.d/2+0.8); awn.rotation.x=-0.4; g.add(awn);
+        // Hanging Chichirya
+        var chiColors = [0xaa4422, 0xddaa22, 0x4466aa];
+        for(var cx=-1.5; cx<=1.5; cx+=0.4) {
+          var chiM = new THREE.MeshBasicMaterial({color:chiColors[Math.floor(Math.random()*chiColors.length)], side:THREE.DoubleSide});
+          var chi = mk(new THREE.PlaneGeometry(0.15, 0.25), chiM, [cx, h-0.6, b.d/2+1.2]);
+          chi.rotation.y = (Math.random()-0.5)*0.5;
+          g.add(chi);
+        }
+        // Wooden Bench outside
+        var benchG = new THREE.Group();
+        var benchM = new THREE.MeshStandardMaterial({color:0x2a1a0a, roughness:0.9});
+        benchG.add(mk(new THREE.BoxGeometry(1.5, 0.05, 0.4), benchM, [0, 0.4, 0])); // Seat
+        benchG.add(mk(new THREE.BoxGeometry(0.05, 0.4, 0.35), benchM, [-0.6, 0.2, 0])); // Legs
+        benchG.add(mk(new THREE.BoxGeometry(0.05, 0.4, 0.35), benchM, [0.6, 0.2, 0]));
+        benchG.position.set(1.5, 0, b.d/2 + 1.5);
+        benchG.rotation.y = 0.2;
+        g.add(benchG);
       }
 
       if(b.id==='manananggal') {
@@ -320,22 +391,58 @@
       sc.userData.bldgDoors.push({id:b.id, pos:doorPos, grp:g, data:b});
     });
 
-    // Wooden Poles
+    // Wooden Poles & Power Lines
     var pM=new THREE.MeshStandardMaterial({color:0x151008, roughness:1.0, bumpMap:wt(128,128,'151008'), bumpScale:0.05});
-    for(var i=0;i<12;i++){ // More poles since the town is longer
+    var polePositions = [];
+    for(var i=0;i<12;i++){ 
       var pG = new THREE.Group();
       var pole = mk(new THREE.CylinderGeometry(0.1,0.15, 6, 6), pM, [0,3,0]);
       pole.rotation.x = (Math.random()-0.5)*0.1;
       pole.rotation.z = (Math.random()-0.5)*0.1;
       pG.add(pole);
-      if(Math.random()>0.3) pG.add(mk(new THREE.BoxGeometry(2.0, 0.1, 0.1), pM, [0, 5, 0])); // Crossbar sometimes missing
+      if(Math.random()>0.3) pG.add(mk(new THREE.BoxGeometry(2.0, 0.1, 0.1), pM, [0, 5, 0])); // Crossbar
       if(i%3===0){
-        // Add a street lamp to some poles
         var ll=new THREE.PointLight(0xff7722,0.6,12); ll.position.set(0.5,4.8,0); pG.add(ll);
         pG.add(mk(new THREE.SphereGeometry(0.1,8,8),new THREE.MeshBasicMaterial({color:0xffaa55}),[0.5,4.9,0]));
       }
-      pG.position.set((i%2===0?5:-5), 0, -5-i*14);
+      var px = (i%2===0?5:-5);
+      var pz = -5-i*14;
+      pG.position.set(px, 0, pz);
       sc.add(pG);
+      polePositions.push({x: px, y: 5.1, z: pz}); // Attach point for wires
+    }
+    
+    // Power Lines (drooping cables)
+    var wireM = new THREE.MeshBasicMaterial({color:0x050403});
+    for(var i=0; i<polePositions.length-1; i++) {
+      var p1 = polePositions[i], p2 = polePositions[i+1];
+      var dist = Math.sqrt((p2.x-p1.x)**2 + (p2.z-p1.z)**2);
+      
+      // Calculate drooping curve using multiple segments
+      var curveP = [];
+      for(var c=0; c<=10; c++){
+        var t = c/10;
+        var cx = p1.x + (p2.x-p1.x)*t;
+        var cz = p1.z + (p2.z-p1.z)*t;
+        // Parabolic droop
+        var droop = Math.sin(t * Math.PI) * 1.5;
+        var cy = p1.y + (p2.y-p1.y)*t - droop;
+        curveP.push(new THREE.Vector3(cx,cy,cz));
+      }
+      var curvePath = new THREE.CatmullRomCurve3(curveP);
+      var tubeG = new THREE.TubeGeometry(curvePath, 10, 0.02, 4, false);
+      sc.add(new THREE.Mesh(tubeG, wireM));
+      
+      // Double wire occasionally
+      if(Math.random()>0.5) {
+        var droop2 = Math.sin(0.5 * Math.PI) * 2.0;
+        var tubeG2 = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
+          new THREE.Vector3(p1.x, p1.y-0.2, p1.z),
+          new THREE.Vector3(p1.x+(p2.x-p1.x)*0.5, p1.y-droop2, p1.z+(p2.z-p1.z)*0.5),
+          new THREE.Vector3(p2.x, p2.y-0.2, p2.z)
+        ]), 10, 0.015, 4, false);
+        sc.add(new THREE.Mesh(tubeG2, wireM));
+      }
     }
 
     // Rocks — clustered along trail edges with larger boulders at trail bends
@@ -406,6 +513,123 @@
         spawned++;
       }
     }
+
+    // Sampayan (Clotheslines with hanging faded clothes)
+    var clothColors = [0x554444, 0x3a4a5a, 0x6a5a4a, 0x4a4a4a, 0x221111];
+    var lineM = new THREE.MeshBasicMaterial({color:0x111111});
+    for(var i=0; i<6; i++) {
+      var bldgData = sc.userData.bldgDoors[Math.floor(Math.random() * sc.userData.bldgDoors.length)];
+      var fb = bldgData.data;
+      var grp = bldgData.grp;
+      
+      // Local coordinate placement (side or back of house)
+      var localX = (Math.random()>0.5 ? 1 : -1) * (fb.w/2 + 2 + Math.random()*1);
+      var localZ = (Math.random()-0.5) * fb.d - 1.0; // slightly biased to the back
+      
+      var sampG = new THREE.Group();
+      // Poles
+      sampG.add(mk(new THREE.CylinderGeometry(0.04, 0.04, 2.5, 4), pM, [-2, 1.25, 0]));
+      sampG.add(mk(new THREE.CylinderGeometry(0.04, 0.04, 2.5, 4), pM, [2, 1.25, 0]));
+      // Line
+      sampG.add(mk(new THREE.CylinderGeometry(0.01, 0.01, 4, 3), lineM, [0, 2.4, 0], [0, 0, Math.PI/2]));
+      
+      // Clothes
+      var numCl = 2 + Math.floor(Math.random()*3);
+      for(var cl=0; cl<numCl; cl++) {
+        var clM = new THREE.MeshStandardMaterial({color:clothColors[Math.floor(Math.random()*clothColors.length)], roughness:1.0, side:THREE.DoubleSide});
+        var cloth = mk(new THREE.PlaneGeometry(0.4+Math.random()*0.3, 0.6+Math.random()*0.5), clM, [-1.5 + cl*0.8 + Math.random()*0.3, 1.9, 0]);
+        // Slight wind flutter rotation
+        cloth.rotation.x = (Math.random()-0.5)*0.3;
+        sampG.add(cloth);
+      }
+      
+      sampG.position.set(localX, 0, localZ);
+      sampG.rotation.y = Math.random() * Math.PI; // Random local rotation
+      grp.add(sampG);
+    }
+
+    // Water Drums (Tambol) near houses
+    var drumColors = [0x1a2a3a, 0x4a2a1a, 0x222222]; // Faded blue, rust, dark grey
+    for(var i=0; i<8; i++) {
+      var bldgData = sc.userData.bldgDoors[Math.floor(Math.random() * sc.userData.bldgDoors.length)];
+      var fb = bldgData.data;
+      var grp = bldgData.grp;
+      
+      // Place in local coordinates to properly avoid stairs and account for rotation
+      // Side of the house: x = +/- (b.w/2 + 0.6), z = random along depth
+      var localX = (Math.random()>0.5 ? 1 : -1) * (fb.w/2 + 0.6 + Math.random()*0.4);
+      var localZ = (Math.random()-0.5) * fb.d;
+      
+      var drumM = new THREE.MeshStandardMaterial({color:drumColors[Math.floor(Math.random()*drumColors.length)], roughness:0.7, metalness:0.4});
+      var drum = new THREE.Group();
+      drum.add(mk(new THREE.CylinderGeometry(0.4, 0.4, 1.2, 12), drumM, [0, 0.6, 0]));
+      drum.add(mk(new THREE.TorusGeometry(0.4, 0.03, 4, 12), drumM, [0, 0.3, 0], [Math.PI/2, 0, 0]));
+      drum.add(mk(new THREE.TorusGeometry(0.4, 0.03, 4, 12), drumM, [0, 0.9, 0], [Math.PI/2, 0, 0]));
+      drum.position.set(localX, 0, localZ);
+      // Sometimes tilted
+      if(Math.random()>0.7) {
+        drum.rotation.z = Math.PI/2;
+        drum.position.y = 0.4;
+      }
+      grp.add(drum);
+    }
+
+    // Scattered Old Tires & Cinder Blocks
+    var tireM = new THREE.MeshStandardMaterial({color:0x0d0d0d, roughness:0.9});
+    var cinderM = new THREE.MeshStandardMaterial({color:0x4a4540, roughness:1.0, bumpMap:wt(128,128,'4a4540'), bumpScale:0.1});
+    spawnExactly(15, function(tx, tz){
+      if(Math.random() > 0.5) {
+        // Tire
+        var tire = mk(new THREE.TorusGeometry(0.35, 0.12, 8, 16), tireM, [tx, 0.1, tz]);
+        if(Math.random() > 0.5) {
+          tire.rotation.x = Math.PI/2; // flat
+          tire.position.y = 0.12;
+        } else {
+          tire.rotation.y = Math.random()*Math.PI; // standing but sunk
+        }
+        sc.add(tire);
+      } else {
+        // Cinder block pile
+        var pile = new THREE.Group();
+        for(var ci=0; ci<3; ci++) {
+          var block = mk(new THREE.BoxGeometry(0.4, 0.2, 0.2), cinderM, [(Math.random()-0.5)*0.2, 0.1+ci*0.2, (Math.random()-0.5)*0.2]);
+          block.rotation.y = (Math.random()-0.5)*0.5;
+          pile.add(block);
+        }
+        pile.position.set(tx, 0, tz);
+        sc.add(pile);
+      }
+    });
+
+    // Overturned Kariton (Wooden Pushcart)
+    (function(){
+      var segIdx = Math.floor(G.TRAIL_POINTS.length * 0.5);
+      var pt = G.TRAIL_POINTS[segIdx];
+      var cx = pt.x + (pt.x > 0 ? -4 : 4);
+      var cz = pt.z;
+      if(!tooCloseToBuilding(cx, cz, 4)){
+        var karG = new THREE.Group();
+        var kM = new THREE.MeshStandardMaterial({color:0x22110a, roughness:0.95});
+        // Body
+        karG.add(mk(new THREE.BoxGeometry(1.6, 0.1, 1.2), kM, [0, 0.4, 0]));
+        // Sides
+        karG.add(mk(new THREE.BoxGeometry(1.6, 0.4, 0.05), kM, [0, 0.6, 0.6]));
+        karG.add(mk(new THREE.BoxGeometry(1.6, 0.4, 0.05), kM, [0, 0.6, -0.6]));
+        karG.add(mk(new THREE.BoxGeometry(0.05, 0.4, 1.2), kM, [-0.8, 0.6, 0]));
+        // Handles
+        karG.add(mk(new THREE.BoxGeometry(0.6, 0.05, 0.05), kM, [1.1, 0.4, 0.5]));
+        karG.add(mk(new THREE.BoxGeometry(0.6, 0.05, 0.05), kM, [1.1, 0.4, -0.5]));
+        // Wheels
+        var kwM = new THREE.MeshStandardMaterial({color:0x111111, roughness:0.9});
+        karG.add(mk(new THREE.TorusGeometry(0.25, 0.05, 6, 12), kwM, [0, 0.25, 0.65], [Math.PI/2, 0, 0]));
+        karG.add(mk(new THREE.TorusGeometry(0.25, 0.05, 6, 12), kwM, [0, 0.25, -0.65], [Math.PI/2, 0, 0]));
+        
+        karG.position.set(cx, 0, cz);
+        karG.rotation.y = Math.random() * Math.PI;
+        karG.rotation.z = 0.5; // Overturned
+        sc.add(karG);
+      }
+    })();
     
     // Trashcans (exactly 4, near road)
     var tcanM = new THREE.MeshStandardMaterial({color:0x333333, roughness:0.7, metalness:0.3});
@@ -440,16 +664,13 @@
       sc.add(tbag);
     }
 
-    // Trees (tall trunks with small brown foliage)
+    // Trees (tall trunks, bare without foliage)
     var trM=new THREE.MeshStandardMaterial({color:0x0a0705,roughness:1});
-    var lvM=new THREE.MeshStandardMaterial({color:0x221105,roughness:0.95}); // Pure brown
     function spawnTree(tx, tz) {
       var th = 8 + Math.random() * 12;
       var tree = new THREE.Group();
       tree.add(mk(new THREE.CylinderGeometry(0.3,0.7,th,5),trM,[0,th/2,0]));
-      // Smaller foliage clusters (brown, sparse)
-      tree.add(mk(new THREE.SphereGeometry(0.8+Math.random()*0.8,5,5),lvM,[0,th-1,0]));
-      if(Math.random()>0.4) tree.add(mk(new THREE.SphereGeometry(0.5+Math.random()*0.5,4,4),lvM,[(Math.random()-0.5)*1.5,th-3,(Math.random()-0.5)*1.5]));
+      // Foliage clusters ("bushes" on trees) removed
       tree.position.set(tx, 0, tz);
       tree.rotation.y = Math.random()*Math.PI;
       sc.add(tree);
@@ -516,30 +737,7 @@
       sc.add(branch);
     }
 
-    // Dead leaf clusters on the ground
-    var leafColors = [0x1a0e04, 0x15090a, 0x0d0804, 0x120a02];
-    for(var li=0; li<30; li++){
-      var lSegIdx = Math.floor(Math.random() * (G.TRAIL_POINTS.length - 1));
-      var ltt = Math.random();
-      var lptA = G.TRAIL_POINTS[lSegIdx], lptB = G.TRAIL_POINTS[lSegIdx + 1];
-      var lx = lptA.x + (lptB.x - lptA.x) * ltt + (Math.random() - 0.5) * 8;
-      var lz = lptA.z + (lptB.z - lptA.z) * ltt + (Math.random() - 0.5) * 8;
-      if (tooCloseToBuilding(lx, lz, 3)) continue;
-      var leafCluster = new THREE.Group();
-      var numLeaves = 3 + Math.floor(Math.random()*5);
-      for(var lk=0; lk<numLeaves; lk++){
-        var lCol = leafColors[Math.floor(Math.random()*leafColors.length)];
-        var leafMat = new THREE.MeshStandardMaterial({color:lCol, roughness:1, side:THREE.DoubleSide});
-        var leafSize = 0.06 + Math.random()*0.1;
-        var leaf = new THREE.Mesh(new THREE.PlaneGeometry(leafSize, leafSize*1.5), leafMat);
-        leaf.position.set((Math.random()-0.5)*0.4, 0.005, (Math.random()-0.5)*0.4);
-        leaf.rotation.x = -Math.PI/2 + (Math.random()-0.5)*0.3;
-        leaf.rotation.z = Math.random()*Math.PI*2;
-        leafCluster.add(leaf);
-      }
-      leafCluster.position.set(lx, 0, lz);
-      sc.add(leafCluster);
-    }
+    // Dead leaf clusters ("bushes" on ground) removed to maintain barren aesthetic
 
     // Fallen logs (larger ground obstacles)
     var logM = new THREE.MeshStandardMaterial({color:0x0e0906, roughness:0.95});

@@ -119,6 +119,76 @@
         o.frequency.setValueAtTime(800+Math.random()*1500,now);o.frequency.exponentialRampToValueAtTime(100,now+0.02);
         g=c.createGain();g.gain.setValueAtTime(0.04,now);g.gain.exponentialRampToValueAtTime(0.001,now+0.02);
         o.connect(g);g.connect(c.destination);o.start(now);o.stop(now+0.02);
+      } else if (type==='enter_store') {
+        o=c.createOscillator(); o.type='sine'; o.frequency.setValueAtTime(1200,now); o.frequency.exponentialRampToValueAtTime(800,now+0.5);
+        g=c.createGain(); g.gain.setValueAtTime(0,now); g.gain.linearRampToValueAtTime(0.1,now+0.05); g.gain.exponentialRampToValueAtTime(0.001,now+1.5);
+        o.connect(g); g.connect(c.destination); o.start(now); o.stop(now+1.5);
+      } else if (type==='player_hit') {
+        o=c.createOscillator(); o.type='sine'; o.frequency.setValueAtTime(150,now); o.frequency.exponentialRampToValueAtTime(20,now+0.3);
+        g=c.createGain(); g.gain.setValueAtTime(0.5,now); g.gain.exponentialRampToValueAtTime(0.01,now+0.3);
+        o.connect(g); g.connect(c.destination); o.start(now); o.stop(now+0.3);
+        b=c.createBuffer(1,c.sampleRate*0.2,c.sampleRate); d=b.getChannelData(0);
+        for(var i=0;i<d.length;i++) d[i]=Math.random()*2-1;
+        s=c.createBufferSource(); s.buffer=b; f=c.createBiquadFilter(); f.type='lowpass';
+        f.frequency.setValueAtTime(1000,now); f.frequency.exponentialRampToValueAtTime(100,now+0.2);
+        var g2=c.createGain(); g2.gain.setValueAtTime(0.3,now); g2.gain.exponentialRampToValueAtTime(0.01,now+0.2);
+        s.connect(f); f.connect(g2); g2.connect(c.destination); s.start(now);
+      } else if (type==='enter_tikbalang') {
+        o=c.createOscillator(); o.type='sawtooth'; o.frequency.setValueAtTime(800,now); o.frequency.exponentialRampToValueAtTime(300,now+1.5);
+        var lfo=c.createOscillator(); lfo.type='sine'; lfo.frequency.value=12;
+        var lfoG=c.createGain(); lfoG.gain.value=50; lfo.connect(lfoG); lfoG.connect(o.frequency);
+        g=c.createGain(); g.gain.setValueAtTime(0,now); g.gain.linearRampToValueAtTime(0.2,now+0.1); g.gain.exponentialRampToValueAtTime(0.01,now+1.5);
+        o.connect(g); g.connect(c.destination); o.start(now); lfo.start(now); o.stop(now+1.5); lfo.stop(now+1.5);
+      } else if (type==='hit_tikbalang') {
+        o=c.createOscillator(); o.type='sawtooth'; o.frequency.setValueAtTime(900,now); o.frequency.exponentialRampToValueAtTime(200,now+0.4);
+        g=c.createGain(); g.gain.setValueAtTime(0.3,now); g.gain.exponentialRampToValueAtTime(0.01,now+0.4);
+        o.connect(g); g.connect(c.destination); o.start(now); o.stop(now+0.4);
+      } else if (type==='enter_manananggal') {
+        for(var k=0;k<3;k++) {
+          var t=now+k*0.3; b=c.createBuffer(1,c.sampleRate*0.2,c.sampleRate); d=b.getChannelData(0);
+          for(var i=0;i<d.length;i++) d[i]=Math.random()*2-1;
+          s=c.createBufferSource(); s.buffer=b; f=c.createBiquadFilter(); f.type='lowpass'; f.frequency.value=200;
+          var gFlap=c.createGain(); gFlap.gain.setValueAtTime(0,t); gFlap.gain.linearRampToValueAtTime(0.5,t+0.05); gFlap.gain.exponentialRampToValueAtTime(0.01,t+0.2);
+          s.connect(f); f.connect(gFlap); gFlap.connect(c.destination); s.start(t);
+        }
+        o=c.createOscillator(); o.type='square'; o.frequency.setValueAtTime(2000,now+0.5); o.frequency.exponentialRampToValueAtTime(3000,now+1.5);
+        g=c.createGain(); g.gain.setValueAtTime(0,now+0.5); g.gain.linearRampToValueAtTime(0.1,now+0.8); g.gain.exponentialRampToValueAtTime(0.01,now+1.5);
+        o.connect(g); g.connect(c.destination); o.start(now+0.5); o.stop(now+1.5);
+      } else if (type==='hit_manananggal') {
+        b=c.createBuffer(1,c.sampleRate*0.5,c.sampleRate); d=b.getChannelData(0);
+        for(var i=0;i<d.length;i++) d[i]=Math.random()*2-1;
+        s=c.createBufferSource(); s.buffer=b; f=c.createBiquadFilter(); f.type='highpass'; f.frequency.value=2000;
+        g=c.createGain(); g.gain.setValueAtTime(0.4,now); g.gain.exponentialRampToValueAtTime(0.01,now+0.5);
+        s.connect(f); f.connect(g); g.connect(c.destination); s.start(now);
+      } else if (type==='enter_tiyanak') {
+        o=c.createOscillator(); o.type='square'; o.frequency.setValueAtTime(1000,now); o.frequency.linearRampToValueAtTime(1500,now+0.2); o.frequency.linearRampToValueAtTime(800,now+0.6);
+        g=c.createGain(); g.gain.setValueAtTime(0,now); g.gain.linearRampToValueAtTime(0.15,now+0.2); g.gain.exponentialRampToValueAtTime(0.01,now+0.6);
+        o.connect(g); g.connect(c.destination); o.start(now); o.stop(now+0.6);
+      } else if (type==='hit_tiyanak') {
+        o=c.createOscillator(); o.type='square'; o.frequency.setValueAtTime(1500,now); o.frequency.exponentialRampToValueAtTime(500,now+0.3);
+        g=c.createGain(); g.gain.setValueAtTime(0.2,now); g.gain.exponentialRampToValueAtTime(0.01,now+0.3);
+        o.connect(g); g.connect(c.destination); o.start(now); o.stop(now+0.3);
+      } else if (type==='enter_kapre') {
+        o=c.createOscillator(); o.type='sawtooth'; o.frequency.setValueAtTime(60,now); o.frequency.linearRampToValueAtTime(30,now+1.5);
+        g=c.createGain(); g.gain.setValueAtTime(0,now); g.gain.linearRampToValueAtTime(0.3,now+0.2); g.gain.exponentialRampToValueAtTime(0.01,now+1.5);
+        f=c.createBiquadFilter(); f.type='lowpass'; f.frequency.value=300;
+        o.connect(f); f.connect(g); g.connect(c.destination); o.start(now); o.stop(now+1.5);
+      } else if (type==='hit_kapre') {
+        o=c.createOscillator(); o.type='sawtooth'; o.frequency.setValueAtTime(80,now); o.frequency.exponentialRampToValueAtTime(20,now+0.5);
+        g=c.createGain(); g.gain.setValueAtTime(0.4,now); g.gain.exponentialRampToValueAtTime(0.01,now+0.5);
+        o.connect(g); g.connect(c.destination); o.start(now); o.stop(now+0.5);
+      } else if (type==='enter_diwata') {
+        [400, 450, 600, 800].forEach(function(fr){
+          o=c.createOscillator(); o.type='sine'; o.frequency.value=fr;
+          g=c.createGain(); g.gain.setValueAtTime(0,now); g.gain.linearRampToValueAtTime(0.05,now+1.0); g.gain.exponentialRampToValueAtTime(0.001,now+4.0);
+          o.connect(g); g.connect(c.destination); o.start(now); o.stop(now+4.0);
+        });
+      } else if (type==='hit_diwata') {
+        [1200, 1500, 1900, 2400].forEach(function(fr){
+          o=c.createOscillator(); o.type='sine'; o.frequency.setValueAtTime(fr,now); o.frequency.exponentialRampToValueAtTime(fr*0.5,now+0.5);
+          g=c.createGain(); g.gain.setValueAtTime(0.1,now); g.gain.exponentialRampToValueAtTime(0.001,now+0.5);
+          o.connect(g); g.connect(c.destination); o.start(now); o.stop(now+0.5);
+        });
       }
     } catch(e){}
   }
