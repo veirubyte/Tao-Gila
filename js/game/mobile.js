@@ -258,8 +258,16 @@
     btnMap = document.getElementById('mob-btn-map');
     btnFlee = document.getElementById('mob-btn-flee');
 
-    // Wire touch events to simulate keyboard
-    wire(btnInteract, 'x');
+    // Custom wire for interact because its key changes
+    btnInteract.addEventListener('touchstart', function(e){
+      e.preventDefault(); e.stopPropagation();
+      if (G.waitingForCoin) {
+        fireKey(' ');
+      } else {
+        fireKey('x');
+      }
+    }, {passive: false});
+
     wire(btnBack, 'Escape');
     wire(btnMap, 'm');
     wire(btnFlee, 'Escape');
@@ -332,10 +340,8 @@
     if (G.waitingForCoin) {
       btnInteract.classList.remove('hidden');
       btnInteract.textContent = '⚡';
-      btnInteract.onclick = function(){ fireKey(' '); };
     } else {
       btnInteract.textContent = '✕';
-      btnInteract.onclick = null;
     }
 
     // Update context hint
