@@ -75,8 +75,9 @@
 
 ## Architecture
 
-### Rendering Approach
-Single `THREE.WebGLRenderer` instance, multiple `THREE.Scene` objects. The active scene is swapped by setting `G.curScene`. All DOM UI is layered on top of the canvas via CSS `z-index`.
+### Rendering
+- **Architecture**: Single-page engine (`game.html`) managing multiple `THREE.Scene` objects. State is globally managed via `window.TG`.
+- **Mobile Support**: Detected via `G.isMobile`. Uses `mobile.js` for virtual joystick and touch-look controls. Performance is optimized on mobile by capping `pixelRatio` to 1 and reducing render resolution to 70%.
 
 ### Code Pattern
 All game JS uses **IIFEs** (Immediately Invoked Function Expressions) that attach to `window.TG` (the global game object). The engine exposes state via getters/setters.

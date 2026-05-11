@@ -294,22 +294,43 @@ html, body { width:100%; height:100%; overflow:hidden; background:#000; user-sel
 }
 
 /* ============================================================
-   MOBILE STYLES — Only active when body.is-mobile is set
+   MOBILE STYLES — Only active when body.is-mobile is set.
+   Uses env(safe-area-inset-*) to avoid browser chrome overlap.
    ============================================================ */
+
+/* --- Safe Area Root --- */
+body.is-mobile {
+  /* Prevent pull-to-refresh and overscroll */
+  overscroll-behavior: none;
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+}
+body.is-mobile #game-container {
+  /* Account for mobile browser nav bars */
+  height: 100vh;
+  height: 100dvh; /* dynamic viewport height — shrinks when address bar shows */
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+body.is-mobile #canvas-wrap {
+  height: 100dvh;
+}
 
 /* --- Virtual Joystick --- */
 #mobile-joystick {
   position: fixed;
-  bottom: 28px;
-  left: 28px;
-  width: 120px;
-  height: 120px;
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  left: calc(20px + env(safe-area-inset-left, 0px));
+  width: 110px;
+  height: 110px;
   border-radius: 50%;
   background: rgba(255, 170, 51, 0.08);
   border: 2px solid rgba(255, 170, 51, 0.25);
   z-index: 200;
   touch-action: none;
-  display: none; /* shown only on mobile */
+  display: none;
   box-shadow: 0 0 20px rgba(255, 170, 51, 0.05), inset 0 0 20px rgba(0, 0, 0, 0.3);
 }
 body.is-mobile #mobile-joystick { display: block; }
@@ -343,7 +364,7 @@ body.is-mobile #mobile-action-buttons { display: block; }
   height: 56px;
   border-radius: 50%;
   border: 2px solid rgba(255, 204, 0, 0.3);
-  background: rgba(0, 0, 0, 0.55);
+  background: rgba(0, 0, 0, 0.6);
   color: var(--gold);
   font-family: var(--pixel);
   font-size: 18px;
@@ -360,158 +381,200 @@ body.is-mobile #mobile-action-buttons { display: block; }
   transition: background 0.15s, border-color 0.15s;
 }
 .mob-btn:active {
-  background: rgba(255, 170, 51, 0.25);
+  background: rgba(255, 170, 51, 0.3);
   border-color: var(--gold);
+  transform: scale(0.92);
 }
 .mob-btn.hidden { display: none !important; }
 
 /* Interact (X) — bottom-right */
-.mob-btn-interact { bottom: 36px; right: 28px; }
-
+.mob-btn-interact {
+  bottom: calc(32px + env(safe-area-inset-bottom, 0px));
+  right: calc(24px + env(safe-area-inset-right, 0px));
+}
 /* Back (ESC) — top-left */
-.mob-btn-back { top: 60px; left: 16px; width: 48px; height: 48px; font-size: 16px; }
-
+.mob-btn-back {
+  top: calc(50px + env(safe-area-inset-top, 0px));
+  left: calc(12px + env(safe-area-inset-left, 0px));
+  width: 44px; height: 44px; font-size: 16px;
+}
 /* Map (M) — top-right */
-.mob-btn-map { top: 60px; right: 16px; width: 48px; height: 48px; font-size: 20px; }
-
-/* Space (coin take) — center bottom */
-.mob-btn-space { bottom: 36px; left: 50%; transform: translateX(-50%); width: 64px; height: 64px; font-size: 24px; }
-
+.mob-btn-map {
+  top: calc(50px + env(safe-area-inset-top, 0px));
+  right: calc(12px + env(safe-area-inset-right, 0px));
+  width: 44px; height: 44px; font-size: 18px;
+}
 /* Flee (ESC in battle) — bottom-left above joystick */
-.mob-btn-flee { bottom: 160px; left: 32px; width: 52px; height: 52px; font-size: 12px; letter-spacing: 1px; }
+.mob-btn-flee {
+  bottom: calc(150px + env(safe-area-inset-bottom, 0px));
+  left: calc(28px + env(safe-area-inset-left, 0px));
+  width: 50px; height: 50px; font-size: 11px; letter-spacing: 1px;
+}
 
 /* ============================================================
-   MOBILE @MEDIA RESPONSIVE OVERRIDES
-   These rules fine-tune UI layout on small screens.
-   Scoped to body.is-mobile to avoid any desktop impact.
+   MOBILE RESPONSIVE OVERRIDES
    ============================================================ */
+
+/* Hide desktop-only UI elements */
 body.is-mobile #walk-ui { display: none !important; }
-body.is-mobile .escape-hint { display: none; }
-body.is-mobile .hint-sm { display: none; }
-body.is-mobile #hud-map .hint-sm { display: none; }
-body.is-mobile #note-back { display: none; }
+body.is-mobile .escape-hint { display: none !important; }
+body.is-mobile .hint-sm { display: none !important; }
+body.is-mobile #note-back { display: none !important; }
 
-/* HUD compact */
+/* HUD — compact, safe-area aware */
 body.is-mobile #hud {
-  padding: 8px 12px;
-  font-size: 12px;
+  padding: calc(6px + env(safe-area-inset-top, 0px)) calc(10px + env(safe-area-inset-right, 0px)) 6px calc(10px + env(safe-area-inset-left, 0px));
+  font-size: 11px;
 }
-body.is-mobile .hrt { font-size: 11px; }
-body.is-mobile #hud-keys { font-size: 12px; }
+body.is-mobile .hrt { font-size: 10px; }
+body.is-mobile #hud-keys { font-size: 11px; letter-spacing: 1px; }
+body.is-mobile #hud-charm { font-size: 11px; }
 
-/* Battle UI compact */
+/* Battle UI — compact for mobile screens */
+body.is-mobile #monster-area { top: calc(3% + env(safe-area-inset-top, 0px)); }
 body.is-mobile #monster-frame {
-  width: clamp(120px, 30vw, 180px);
-  height: clamp(120px, 30vw, 180px);
+  width: clamp(100px, 28vw, 160px);
+  height: clamp(100px, 28vw, 160px);
 }
 body.is-mobile #monster-name {
-  font-size: clamp(1.5rem, 5vw, 2.5rem);
+  font-size: clamp(1.2rem, 5vw, 2rem);
+  letter-spacing: 1px;
 }
 body.is-mobile #battle-dialogue {
-  bottom: 18%;
-  width: 88%;
-  font-size: clamp(0.85rem, 2.5vw, 1.1rem);
+  bottom: calc(16% + env(safe-area-inset-bottom, 0px));
+  width: 90%;
+  max-width: none;
+  font-size: clamp(0.8rem, 2.5vw, 1rem);
   padding: 10px 14px;
+  min-height: 48px;
 }
 body.is-mobile #battle-choices {
-  bottom: 5%;
-  gap: 15px;
+  bottom: calc(4% + env(safe-area-inset-bottom, 0px));
+  gap: 12px;
 }
 body.is-mobile .choice-btn {
-  padding: 14px 20px;
-  font-size: 14px;
-  min-width: 110px;
+  padding: 14px 18px;
+  font-size: 13px;
+  min-width: 100px;
+  min-height: 48px;
 }
 body.is-mobile .ck { display: none; }
-body.is-mobile #battle-result {
-  font-size: 2rem;
-}
+body.is-mobile #battle-result { font-size: 1.8rem; }
 body.is-mobile #battle-coin-wrap {
-  width: 180px !important;
-  height: 180px !important;
-  top: 22% !important;
+  width: 160px !important;
+  height: 160px !important;
+  top: 20% !important;
 }
 
-/* Store UI compact */
+/* Store UI — compact */
 body.is-mobile #store-npc-portrait {
-  height: 70vh;
+  height: 65vh;
+  height: 65dvh;
 }
 body.is-mobile #store-dialogue {
-  bottom: 30%;
+  bottom: calc(28% + env(safe-area-inset-bottom, 0px));
+  width: 92%;
+  max-width: none;
+  font-size: clamp(0.7rem, 2.5vw, 0.9rem);
+  padding: 10px 14px;
+}
+body.is-mobile #store-menu {
+  bottom: calc(4% + env(safe-area-inset-bottom, 0px));
   width: 90%;
-  font-size: clamp(0.75rem, 2.5vw, 0.95rem);
+  max-width: 340px;
 }
 body.is-mobile .store-btn {
-  min-width: 240px;
-  font-size: 0.85rem;
-  padding: 12px 16px;
+  min-width: unset;
+  width: 100%;
+  font-size: 0.8rem;
+  padding: 12px 14px;
+  min-height: 48px;
 }
 
-/* Note UI */
+/* Note UI — full width on mobile */
 body.is-mobile #note-paper {
-  width: 92%;
+  width: 94%;
   max-width: none;
 }
 body.is-mobile #note-dismiss {
-  font-size: 16px;
+  font-size: 15px;
+  margin-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
 }
 
-/* Coin acquired */
-body.is-mobile #coin-acquired-ui h2 { font-size: 32px !important; }
-body.is-mobile #coin-acquired-ui p { font-size: 18px !important; }
-body.is-mobile #coin-spin-wrap { width: 140px !important; height: 140px !important; }
+/* Coin acquired overlay */
+body.is-mobile #coin-acquired-ui h2 { font-size: 28px !important; }
+body.is-mobile #coin-acquired-ui p { font-size: 16px !important; padding: 0 16px; }
+body.is-mobile #coin-spin-wrap { width: 120px !important; height: 120px !important; }
+body.is-mobile #btn-continue-coin { font-size: 16px !important; margin-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
 
-/* Map acquired */
-body.is-mobile #map-acquired-ui h2 { font-size: 32px !important; }
-body.is-mobile #map-acquired-ui p { font-size: 18px !important; }
+/* Map acquired overlay */
+body.is-mobile #map-acquired-ui h2 { font-size: 28px !important; }
+body.is-mobile #map-acquired-ui p { font-size: 16px !important; padding: 0 16px; }
+body.is-mobile #btn-continue-map { font-size: 16px !important; margin-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
 
 /* Map UI */
 body.is-mobile .map-parchment {
   width: 95%;
   max-width: none;
+  padding: 10px;
 }
-body.is-mobile #map-canvas {
-  width: 100% !important;
-}
+body.is-mobile #map-canvas { width: 100% !important; }
+body.is-mobile #map-ui p.hint-sm { display: none !important; }
 
 /* Dodge UI */
 body.is-mobile #dodge-ui h2 {
-  font-size: 22px !important;
-  padding: 0 10px;
+  font-size: 18px !important;
+  padding: 0 12px;
+  margin-top: env(safe-area-inset-top, 0px);
 }
 body.is-mobile #dodge-timer-container {
-  width: 80% !important;
-  max-width: 300px;
+  width: 85% !important;
+  max-width: 280px;
 }
 body.is-mobile .dodge-tile {
-  width: 50px;
-  height: 50px;
-  font-size: 24px;
+  width: 48px;
+  height: 48px;
+  font-size: 22px;
 }
-body.is-mobile #dodge-tiles {
-  gap: 8px !important;
-}
+body.is-mobile #dodge-tiles { gap: 6px !important; }
 
 /* Ending UI */
 body.is-mobile #ending-text-box {
-  font-size: clamp(0.85rem, 3vw, 1.2rem);
-  padding: 0 15px;
+  font-size: clamp(0.8rem, 3vw, 1.1rem);
+  padding: 0 20px;
+  max-width: 90vw;
 }
 body.is-mobile .credits-title {
-  font-size: clamp(2.5rem, 10vw, 4rem);
+  font-size: clamp(2.2rem, 10vw, 3.5rem);
+  letter-spacing: 3px;
 }
+body.is-mobile .credits-sub { font-size: clamp(10px, 2.5vw, 16px); letter-spacing: 4px; }
+body.is-mobile .credits-by { font-size: clamp(0.8rem, 2vw, 1rem); }
+body.is-mobile .credits-thanks { font-size: clamp(8px, 1.5vw, 12px); }
+body.is-mobile #credits-coin { width: 140px; height: 140px; }
 
 /* Death screen */
 body.is-mobile .death-text {
-  font-size: clamp(0.85rem, 3vw, 1.2rem);
-}
-
-/* Instinct UI */
-body.is-mobile #coin-instinct-ui p {
-  font-size: 18px !important;
+  font-size: clamp(0.8rem, 3vw, 1.1rem);
   padding: 0 20px;
 }
 
-/* Film grain disabled on mobile (set by JS too, but CSS backup) */
+/* Coin instinct UI */
+body.is-mobile #coin-instinct-ui p {
+  font-size: 16px !important;
+  padding: 0 24px;
+  line-height: 1.5;
+}
+body.is-mobile #btn-continue-instinct {
+  font-size: 16px !important;
+  margin-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+}
+
+/* Film grain disabled on mobile */
 body.is-mobile #film-grain { display: none !important; }
+
+/* Vignette — lighter on mobile for visibility */
+body.is-mobile #vignette {
+  background: radial-gradient(ellipse at center, transparent 50%, rgba(0,0,0,.5) 100%);
+}
 
