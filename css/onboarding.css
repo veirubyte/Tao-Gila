@@ -344,3 +344,27 @@ footer {
     80% { transform: translate(5px, -5px) }
     100% { transform: translate(0) }
 }
+
+/* ============================================================
+   MOBILE RESPONSIVE — Onboarding
+   ============================================================ */
+@media (max-width: 768px) {
+    .holographic-panel {
+        width: 200px;
+        height: 200px;
+    }
+    .title-glitch {
+        font-size: clamp(2.5rem, 10vw, 5rem);
+    }
+    .subtitle-container {
+        font-size: clamp(0.75rem, 2.5vw, 1rem);
+    }
+    .cyber-btn {
+        padding: 14px 28px;
+        font-size: 1rem;
+    }
+    .interface-container {
+        padding: 3vh 15px;
+    }
+}
+

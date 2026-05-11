@@ -278,9 +278,10 @@ document.addEventListener("DOMContentLoaded", () => {
     camera.position.z = 6;
     
     // Set up renderer
-    const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+    const isMob = ('ontouchstart' in window && screen.width < 1024);
+    const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: !isMob });
     renderer.setSize(coinContainer.clientWidth, coinContainer.clientHeight);
-    renderer.setPixelRatio(window.devicePixelRatio);
+    renderer.setPixelRatio(isMob ? 1 : window.devicePixelRatio);
     coinContainer.appendChild(renderer.domElement);
     
     // Load Textures — different front and back

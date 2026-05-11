@@ -345,7 +345,7 @@
     get coinPhase(){return coinPhase;}, set coinPhase(v){coinPhase=v;},
     get coinResult(){return coinResult;}, set coinResult(v){coinResult=v;},
     get coinCB(){return coinCB;}, set coinCB(v){coinCB=v;},
-    keys:keys, drag:drag,
+    keys:keys, drag:drag, isMobile:('ontouchstart' in window && screen.width < 1024),
     get dx(){return dx;}, set dx(v){dx=v;},
     get dy(){return dy;}, set dy(v){dy=v;},
     // Scenes

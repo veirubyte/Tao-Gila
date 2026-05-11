@@ -280,8 +280,8 @@ function initUICoin(){
     uiCoinScene = new THREE.Scene();
     uiCoinCam = new THREE.PerspectiveCamera(45, 1, 0.1, 10);
     uiCoinCam.position.z = 6;
-    uiCoinRen = new THREE.WebGLRenderer({alpha:true, antialias:true});
-    uiCoinRen.setSize(200, 200); uiCoinRen.setPixelRatio(window.devicePixelRatio);
+    uiCoinRen = new THREE.WebGLRenderer({alpha:true, antialias:!G.isMobile});
+    uiCoinRen.setSize(200, 200); uiCoinRen.setPixelRatio(G.isMobile ? 1 : window.devicePixelRatio);
     wrap.appendChild(uiCoinRen.domElement);
     
     var tl = new THREE.TextureLoader();
@@ -333,8 +333,8 @@ function initBattleCoin(){
     batCoinScene = new THREE.Scene();
     batCoinCam = new THREE.PerspectiveCamera(55, 1, 0.1, 10);
     batCoinCam.position.z = 6;
-    batCoinRen = new THREE.WebGLRenderer({alpha:true, antialias:true});
-    batCoinRen.setSize(300, 300); batCoinRen.setPixelRatio(window.devicePixelRatio);
+    batCoinRen = new THREE.WebGLRenderer({alpha:true, antialias:!G.isMobile});
+    batCoinRen.setSize(300, 300); batCoinRen.setPixelRatio(G.isMobile ? 1 : window.devicePixelRatio);
     wrap.appendChild(batCoinRen.domElement);
     
     var tl = new THREE.TextureLoader();
