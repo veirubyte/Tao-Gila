@@ -406,10 +406,19 @@ body {
    MOBILE RESPONSIVE — Prologue
    ============================================================ */
 @media (max-width: 768px) {
+    body {
+        height: 100dvh;
+    }
+    .prologue-scene {
+        height: 100dvh;
+    }
+    .phone-screen-overlay {
+        height: 100dvh;
+    }
     .landscape-phone-frame {
-        width: 95vw;
-        height: 55vw;
-        max-height: 55vh;
+        width: 92vw;
+        height: 45vw;
+        max-height: 38vh;
         border-width: 10px;
         border-radius: 24px;
     }
@@ -424,13 +433,19 @@ body {
         left: 10px;
     }
     .message-container {
-        font-size: clamp(0.75rem, 2.5vw, 1rem);
-        padding: 10px;
+        font-size: clamp(0.7rem, 2.5vw, 0.95rem);
+        padding: 8px;
         width: 90%;
     }
     .proceed-prompt {
-        font-size: 0.75rem;
-        padding-bottom: 6vh;
+        font-size: 0.7rem;
+        letter-spacing: 3px;
+        padding-bottom: calc(14vh + env(safe-area-inset-bottom, 0px));
+    }
+    #turn-on-prompt {
+        font-size: 0.7rem;
+        letter-spacing: 3px;
+        padding-bottom: calc(14vh + env(safe-area-inset-bottom, 0px));
     }
     .prompt-text {
         font-size: 0.75rem;

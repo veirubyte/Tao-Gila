@@ -67,6 +67,9 @@
     setupJoystick();
     setupTouchLook();
     setupActionButtons();
+    setupHintOverlay();
+    setupContextHint();
+    setupMobileTextOverrides();
 
     // Override resize to maintain lower resolution
     window.addEventListener('resize', function(){
@@ -311,7 +314,7 @@
     
     btnInteract.classList.toggle('hidden', !showInteract);
 
-    // Back: table (ESC), map open
+    // Back: table (ESC), map open, or any state where ESC is useful
     var mapEl = G.mapUI && G.mapUI();
     var mapOpen = mapEl && !mapEl.classList.contains('hidden');
     var showBack = (st === S.TABLE || mapOpen);
@@ -334,6 +337,122 @@
       btnInteract.textContent = '✕';
       btnInteract.onclick = null;
     }
+
+    // Update context hint
+    updateContextHint(st, S);
   }
+
+  /* ========== MOBILE HINT OVERLAY (Fix #2) ========== */
+  var hintOverlay = null;
+  var hintShown = false;
+
+  function setupHintOverlay(){
+    hintOverlay = document.createElement('div');
+    hintOverlay.id = 'mobile-hint-overlay';
+    hintOverlay.innerHTML =
+      '<div class="hint-line">Drag screen to <span class="hint-icon">look around</span></div>' +
+      '<div class="hint-line">Use <span class="hint-icon">joystick</span> to walk</div>' +
+      '<div class="hint-line">Tap <span class="hint-icon">✕</span> near objects to interact</div>';
+    document.getElementById('game-container').appendChild(hintOverlay);
+
+    // Watch for the bedroom walk state to show the hint
+    var hintPoll = setInterval(function(){
+      if (G.state === G.S.BED_WALK && !hintShown && !G.trans) {
+        hintShown = true;
+        clearInterval(hintPoll);
+        // Show hint
+        hintOverlay.style.display = '';
+        // Auto-fade after 5 seconds
+        setTimeout(function(){
+          hintOverlay.classList.add('fade-out');
+          setTimeout(function(){
+            hintOverlay.style.display = 'none';
+          }, 1600);
+        }, 5000);
+      }
+    }, 200);
+  }
+
+  /* ========== MOBILE CONTEXT HINT (Fix #2 continued) ========== */
+  var contextHint = null;
+  var lastContextMsg = '';
+
+  function setupContextHint(){
+    contextHint = document.createElement('div');
+    contextHint.id = 'mobile-context-hint';
+    document.getElementById('game-container').appendChild(contextHint);
+  }
+
+  function updateContextHint(st, S){
+    if (!contextHint) return;
+    var msg = '';
+
+    if (st === S.BED_NEAR_T && !G.hasCoin) {
+      msg = 'Tap ✕ to read note';
+    } else if (st === S.BED_NEAR_D) {
+      if (!G.hasCoin) {
+        msg = 'Explore first';
+      } else {
+        msg = 'Entering town...';
+      }
+    } else if (st === S.TOWN_NEAR) {
+      msg = 'Tap ✕ to enter';
+    }
+
+    if (msg !== lastContextMsg) {
+      lastContextMsg = msg;
+      if (msg) {
+        contextHint.textContent = msg;
+        contextHint.classList.add('visible');
+      } else {
+        contextHint.classList.remove('visible');
+      }
+    }
+  }
+
+  /* ========== MOBILE TEXT OVERRIDES (Fix #5) ========== */
+  function setupMobileTextOverrides(){
+    // Override the typeWrite function to intercept "Press Space" messages
+    var origTypeWrite = G.typeWrite;
+    G.typeWrite = function(el, text, spd, cb){
+      // Replace keyboard-specific instructions with mobile-friendly ones
+      text = text.replace('[Press Space to take out the coin]', '[Tap ⚡ to take out the coin]');
+      text = text.replace('Press Space', 'Tap ⚡');
+      // Also handle map-related text
+      text = text.replace('press M', 'tap 🗺');
+      text = text.replace('Press M', 'Tap 🗺');
+      text = text.replace('[M]', '[🗺]');
+      return origTypeWrite.call(G, el, text, spd, cb);
+    };
+
+    // Also fix the static HTML elements that reference keyboard keys
+    // Map acquired UI text
+    var mapAcqText = document.querySelector('#map-acquired-ui p');
+    if (mapAcqText) {
+      mapAcqText.innerHTML = 'You can now tap <span style="color:var(--gold);">🗺</span> to view the town map.';
+    }
+
+    // Map close hint (already hidden on mobile via .hint-sm, but fix text anyway)
+    var mapCloseHint = document.querySelector('#map-ui .hint-sm');
+    if (mapCloseHint) {
+      mapCloseHint.innerHTML = 'Tap <span style="color:var(--gold);">◀</span> or <span style="color:var(--gold);">🗺</span> to close';
+    }
+  }
+
+  /* ========== COIN RENDERER FIX (Fix #4) ========== */
+  // Override the coin spin wrapper sizing after coin acquired screen shows
+  var coinFixPoll = setInterval(function(){
+    var wrap = document.getElementById('coin-spin-wrap');
+    if (!wrap) return;
+    var canvas = wrap.querySelector('canvas');
+    if (canvas) {
+      // Resize the Three.js canvas to match the mobile container size
+      var size = Math.min(wrap.clientWidth, wrap.clientHeight);
+      if (size > 0 && size < 200) {
+        canvas.style.width = size + 'px';
+        canvas.style.height = size + 'px';
+      }
+    }
+  }, 500);
 
 })();
