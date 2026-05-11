@@ -433,15 +433,15 @@ body.is-mobile #hud-charm { font-size: 11px; }
 /* Battle UI — compact for mobile screens */
 body.is-mobile #monster-area { top: calc(3% + env(safe-area-inset-top, 0px)); }
 body.is-mobile #monster-frame {
-  width: clamp(100px, 28vw, 160px);
-  height: clamp(100px, 28vw, 160px);
+  width: clamp(140px, 40vw, 220px);
+  height: clamp(140px, 40vw, 220px);
 }
 body.is-mobile #monster-name {
   font-size: clamp(1.2rem, 5vw, 2rem);
   letter-spacing: 1px;
 }
 body.is-mobile #battle-dialogue {
-  bottom: calc(16% + env(safe-area-inset-bottom, 0px));
+  bottom: calc(24% + env(safe-area-inset-bottom, 0px));
   width: 90%;
   max-width: none;
   font-size: clamp(0.8rem, 2.5vw, 1rem);
@@ -463,7 +463,8 @@ body.is-mobile #battle-result { font-size: 1.8rem; }
 body.is-mobile #battle-coin-wrap {
   width: 160px !important;
   height: 160px !important;
-  top: 20% !important;
+  top: 50% !important;
+  transform: translate(-50%, -50%) !important;
 }
 
 /* Store UI — compact */

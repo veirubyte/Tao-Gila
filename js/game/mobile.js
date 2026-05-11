@@ -322,6 +322,14 @@
     
     btnInteract.classList.toggle('hidden', !showInteract);
 
+    // Joystick visibility: only show when walking/near something
+    var showJoy = (
+      st === S.BED_WALK || st === S.BED_NEAR_T || st === S.BED_NEAR_D ||
+      st === S.TOWN_WALK || st === S.TOWN_NEAR
+    );
+    var joyEl = document.getElementById('mobile-joystick');
+    if (joyEl) joyEl.style.display = showJoy ? 'block' : 'none';
+
     // Back: table (ESC), map open, or any state where ESC is useful
     var mapEl = G.mapUI && G.mapUI();
     var mapOpen = mapEl && !mapEl.classList.contains('hidden');
