@@ -655,12 +655,14 @@ body.is-mobile #mobile-context-hint.visible {
    MOBILE COIN FIXES
    ============================================================ */
 /* Fix #4: Coin spin centering — ensure canvas fills container */
-body.is-mobile #coin-spin-wrap {
+body.is-mobile #coin-spin-wrap,
+body.is-mobile #battle-coin-wrap {
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
 }
-body.is-mobile #coin-spin-wrap canvas {
+body.is-mobile #coin-spin-wrap canvas,
+body.is-mobile #battle-coin-wrap canvas {
   width: 100% !important;
   height: 100% !important;
 }

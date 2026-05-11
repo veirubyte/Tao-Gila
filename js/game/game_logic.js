@@ -516,7 +516,7 @@ function makeChoice(choice){
 
 /* ---- DODGE MINI-GAME ---- */
 function startDodgeGame() {
-  G.dodgeActive = true; G.dodgeTimer = 8;
+  G.dodgeActive = true; G.dodgeTimer = G.isMobile ? 4 : 8;
   // Numbers 1-5 always, player must click in ascending order
   var seq = [1, 2, 3, 4, 5];
   G.dodgeTarget = [].concat(seq);
@@ -915,7 +915,7 @@ function loop(){
   updateBedroom(); updateTown(); updateBattle();
   if(G.dodgeActive) {
     G.dodgeTimer -= 0.016;
-    if(G.dodgeTimerBar()) G.dodgeTimerBar().style.width = Math.max(0, (G.dodgeTimer/8)*100) + '%';
+    if(G.dodgeTimerBar()) G.dodgeTimerBar().style.width = Math.max(0, (G.dodgeTimer/(G.isMobile ? 4 : 8))*100) + '%';
     if(G.dodgeTimer <= 0) dodgeFail();
   }
   if(G.curScene&&G.cam&&G.ren)G.ren.render(G.curScene,G.cam);

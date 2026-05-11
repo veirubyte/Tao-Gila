@@ -448,17 +448,19 @@
   /* ========== COIN RENDERER FIX (Fix #4) ========== */
   // Override the coin spin wrapper sizing after coin acquired screen shows
   var coinFixPoll = setInterval(function(){
-    var wrap = document.getElementById('coin-spin-wrap');
-    if (!wrap) return;
-    var canvas = wrap.querySelector('canvas');
-    if (canvas) {
-      // Resize the Three.js canvas to match the mobile container size
-      var size = Math.min(wrap.clientWidth, wrap.clientHeight);
-      if (size > 0 && size < 200) {
-        canvas.style.width = size + 'px';
-        canvas.style.height = size + 'px';
+    ['coin-spin-wrap', 'battle-coin-wrap'].forEach(function(id){
+      var wrap = document.getElementById(id);
+      if (!wrap) return;
+      var canvas = wrap.querySelector('canvas');
+      if (canvas) {
+        // Resize the Three.js canvas to match the mobile container size
+        var size = Math.min(wrap.clientWidth, wrap.clientHeight);
+        if (size > 0 && size < 300) {
+          canvas.style.width = size + 'px';
+          canvas.style.height = size + 'px';
+        }
       }
-    }
+    });
   }, 500);
 
 })();
