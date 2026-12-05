@@ -1,11 +1,11 @@
 :root {
     /* Design Tokens */
-    --neon-cyan: #00f0ff;
-    --neon-magenta: #ff00aa;
-    --neon-purple: #9b30ff;
+    --neon-cyan: #ffaa33;
+    --neon-magenta: #8b0000;
+    --neon-purple: #ffcc00;
     --horror-red: #8b0000;
     --dark-bg: #050508;
-    --fog-color: rgba(15, 20, 35, 0.4);
+    --fog-color: rgba(24, 14, 8, 0.45);
     
     /* Typography */
     --font-title: 'Creepster', cursive;
@@ -317,8 +317,8 @@ footer {
 }
 
 @keyframes panel-pulse {
-    from { box-shadow: inset 0 0 10px rgba(0, 240, 255, 0.1), 0 0 20px rgba(155, 48, 255, 0.1); }
-    to { box-shadow: inset 0 0 30px rgba(0, 240, 255, 0.3), 0 0 50px rgba(155, 48, 255, 0.3); }
+    from { box-shadow: inset 0 0 10px rgba(255, 170, 51, 0.1), 0 0 20px rgba(139, 0, 0, 0.15); }
+    to { box-shadow: inset 0 0 30px rgba(255, 204, 0, 0.25), 0 0 50px rgba(139, 0, 0, 0.35); }
 }
 
 @keyframes spin {

@@ -93,12 +93,14 @@ window.TG = {
 
 ### Script Load Order (game.html)
 ```html
-<script src="three.min.js"></script>   <!-- Three.js r128 CDN -->
-<script src="js/game/engine.js"></script>         <!-- Config, state, audio, textures, HUD -->
-<script src="js/game/scenes_bedroom.js"></script>  <!-- Bedroom 3D scene builder -->
-<script src="js/game/scenes_town.js"></script>     <!-- Town, Battle Room, Store, Ending scenes -->
+<script src="three.min.js"></script>            <!-- Three.js r128 CDN -->
+<script src="js/game/engine.js"></script>         <!-- Config, state, save/load, audio, textures, HUD -->
+<script src="js/game/scenes_bedroom.js"></script>  <!-- Bedroom 3D scene builder (sawali, moonlight shaft) -->
+<script src="js/game/scenes_town.js"></script>     <!-- Non-linear Barangay Town, Gasera Rig, Light Pool, Battle, Store, Ending -->
 <script src="js/game/scenes_battle.js"></script>   <!-- Placeholder (battle built in scenes_town.js) -->
-<script src="js/game/game_logic.js"></script>      <!-- Movement, input, transitions, battle, render loop -->
+<script src="js/game/horror_director.js"></script> <!-- Jumpscares, zone scares, 3D fog stalkers, lightning, heartbeat -->
+<script src="js/game/game_logic.js"></script>      <!-- Movement, input, transitions, tactical battle, store, journal, map, endings -->
+<script src="js/game/mobile.js"></script>          <!-- Touch joystick, look, Gasera/Journal mobile buttons -->
 ```
 
 ---
@@ -122,7 +124,9 @@ Tao-Gila/
 │       ├── scenes_bedroom.js  # Bedroom 3D scene (20 objects: bed, table, note, coin, etc.)
 │       ├── scenes_town.js     # Town road + Battle Room + Store + Ending scenes
 │       ├── scenes_battle.js   # Placeholder (battle room built in scenes_town.js)
-│       └── game_logic.js      # Movement, camera, input, proximity, battle, store, ending, render loop
+│       ├── horror_director.js # Jumpscare engine, zone signature scares, 3D fog stalkers, lightning, heartbeat
+│       ├── game_logic.js      # Movement, camera, input, dynamic light pool, tactical battle, store, journal, map, endings
+│       └── mobile.js          # Touch controls, mobile HUD overrides, resolution scaling
 ├── assets/
 │   ├── coin_front.png      # Coin face texture (heads)
 │   ├── coin_back.png       # Coin back texture (tails)
@@ -315,10 +319,14 @@ The Diwata is the **final boss**. She has:
 |:----|:-------|
 | WASD / Arrow Keys | Move (walk) |
 | Mouse Click + Drag | Look around (yaw/pitch) |
-| X | Interact (inspect table, enter door, enter building, pick up coin) |
-| ESC | Stand up from table |
-| 1 | Choose HEADS (battle) |
-| 2 | Choose TAILS (battle) |
+| X | Interact (table, door, buildings, lore pages, candle shrines) |
+| F | Raise *Gasera* (5s intense lantern flare, 10s cooldown) |
+| M | Toggle *Mapa ng Tao-Gila* (non-linear parchment map) |
+| J | Open *Talaarawan* (7-page story journal) |
+| ESC | Stand up from table / close modal / flee battle |
+| 1 / 2 | Choose HEADS / TAILS (battle) or Ending choice |
+| W | Toggle Soul Wager (2× damage dealt/taken) |
+| 3 / 4 | Use *Asin at Bawang* / *Tabako* in battle |
 
 ---
 
@@ -327,38 +335,19 @@ The Diwata is the **final boss**. She has:
 > **Update this section after every development session.**
 
 ### ✅ Completed
-- [x] **Prologue Scene** (index.html) — Phone on ground, pick up, typed messages, proceed
-- [x] **Loading/Onboarding** (loading.html) — Title, 3D coin, particles, ambient drone, whisper audio, glitch transition
-- [x] **3D Engine Core** (engine.js) — Renderer, state machine, audio synth, procedural textures, HUD, monster/building data
-- [x] **Bedroom Scene** (scenes_bedroom.js) — 20 unique 3D objects, Filipino-horror aesthetic (papag, kulambo, banig, palayok, bolo, baul)
-- [x] **Town Scene** (scenes_town.js) — Linear road, 7 buildings, lamp posts, trees, embers, moon
-- [x] **Battle System** (game_logic.js) — 3D coin flip, HP tracking, monster dialogue, death/respawn
-- [x] **Sari-Sari Store** — Counter, shelves, NPC dialogue, heal/charm/leave
-- [x] **Ending Sequence** — Chest, light ramp, typed narration, credits
-- [x] **Awakening Cinematic** — Eye-blink, sit-up camera animation on game load
-- [x] **Note Reading** — Instant text display (not typewriter), old tattered paper texture
-- [x] **Paper Move-Aside Mechanic** — Paper slides off coin, then pickup prompt appears
-- [x] **Coin Acquired Screen** — Full overlay with "Barya ng Tadhana" title and flavor text
-- [x] **Filipino Typography** — Pirata One, IM Fell English, Special Elite
-- [x] **Gold/Brown Color Scheme** — All UI updated from cyan/purple to warm earth tones
-- [x] **Door Interaction** — Press X near door to enter town (no auto-walk-through)
-- [x] **"To the Outside" sign removed** — Per user request
-- [x] **Fix: Town Building Signs** — Updated to gold/brown palette
-- [x] **Fix: Battle Room Lighting** — Updated to warm earth tones
-- [x] **Fix: Ending Chest Light** — Updated to gold
-- [x] **Fix: Win Battle Position** — Resolved player repositioning bug
-- [x] **Fix: movePaperAside** — Resolved functional issue and refined 3D note aesthetic
-- [x] **Fix: Door Navigation** — Corrected door coordinates to make it reachable
-- [x] **Fix: Button Interactivity** — Added X key support and improved mouse click reliability
-- [x] **Fix: Battle Coin Clipping** — Reduced bounce amplitude and widened camera FOV to prevent coin from being cut off at top
-- [x] **Fix: Coin Result Hold** — Coin now freezes for 1.5s after landing so player can see the result
-- [x] **Fix: Wake-up Camera Direction** — Fixed atan2 calculation so player faces the table after sitting up
-- [x] **Fix: Store NPC** — Added Aling Nena 3D figure behind the store counter
-- [x] **Fix: Tikbalang Dialogue** — Changed opening line to "Nothing can stop me!" (removed coin reference)
-- [x] **Code Cleanup** — Removed dead `doorSign` references and improved DOM caching
+- [x] **Prologue Scene** (index.html) — Phone on ground, pick up, 1995 Sitio Tao-Gila hook, typed messages, sub-bass transition
+- [x] **Loading/Onboarding** (loading.html) — Unified Colonial Gold & Crimson palette, 3D 1995 Piso coin, particles, ambient drone, whisper audio
+- [x] **3D Engine Core** (engine.js) — State machine, `localStorage` checkpoints (`taoGilaSave_v2`), Web Audio synthesis (jumpscare, heartbeat, thunder, baby cry, lantern, shrine, crickets), procedural textures (`woodTex`, `sawaliTex`, `plasterTex`, `yeroTex`, `barkTex`, `glowTex`)
+- [x] **Bedroom Scene** (scenes_bedroom.js) — Sawali walls, volumetric moonlight shaft + dust motes, hidden window scare figure, *Gasera* + Coin + Map acquisition
+- [x] **Non-Linear Barangay Town** (scenes_town.js) — Central Plaza (wishing well & 4-way signpost), West Bamboo Grove, East Chapel & Graveyard, NW Barrio School (creaking swing), NE Creek & Giant Balete Tree, 4 Mansion Ritual Braziers, 7 *Talaarawan* Lore Pages, 4 Candle Shrines
+- [x] **Lighting & Mobile Visibility** — Moonlit slate sky/fog (`0x05090e`), camera-synced held 3D *Gasera* PointLight + SpotLight rig (`[F]` flare), volumetric lamp cones + halos, and a mobile-safe 6-PointLight dynamic pool
+- [x] **Horror Director** (horror_director.js) — Anticipation-dipped lunge/peek jumpscares with SVG claw marks, bedroom door scare, zone approach scares, 3D fog stalkers, lightning & thunder, low-HP heartbeat
+- [x] **Tactical Battle System** (game_logic.js) — 3D coin flip, `[W]` Soul Wager (2×), `[3]` Blessed Salt, `[4]` Tabako, creature-specific dodge curses (scramble, skull decoy, blood drain, Balete smoke), Diwata Phase 2 Blood Eclipse
+- [x] **Revisitable Sari-Sari Store** — Aling Nena stays open; buy Healing Water, Asin at Bawang, Tabako, Anting-Anting Charm, or ask barangay lore
+- [x] **Dual Endings** — Shatter the 1995 Coin (True Dawn Ending) or Pocket the Coin (Dark Twist Ending) + Play Again reset
 
 ### 🔲 In Progress
-- [ ] Audio polish (ambient sound transitions between scenes)
+- [ ] Live browser playtest verification across desktop & mobile viewports
 
 ### 📋 Not Started
 - See [Planned Features](#planned-features-todo) below

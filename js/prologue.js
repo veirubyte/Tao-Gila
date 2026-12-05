@@ -267,6 +267,9 @@ document.addEventListener("DOMContentLoaded", () => {
                             return;
                         }
                         
+                        // Clear previous run checkpoint when starting fresh from prologue
+                        try { localStorage.removeItem('taoGilaSave_v2'); } catch (err) {}
+
                         // Store the name
                         sessionStorage.setItem('taoGilaPlayerName', name);
                         playTypeSound();
@@ -275,7 +278,7 @@ document.addEventListener("DOMContentLoaded", () => {
                         if (nameContainer) nameContainer.classList.add('hidden');
                         
                         // Build the personalized message
-                        message = "Imagine if you wake up one day, " + name + ", on a very barren land... No memories. No name. Just the howling wind and unfamiliar creatures lurking in the shadows all around... Will you survive?";
+                        message = "October 31, 1995... Signal lost near Sitio Tao-Gila. Imagine waking up, " + name + ", in a barangay wiped from every map... No memory of how you arrived. Only howling wind, whispers in the bamboo, and ancient creatures starving in the dark. Will fate let you leave?";
                         
                         // Fade in screen content and start typing
                         setTimeout(() => {
@@ -337,19 +340,38 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
     
+    // Low sub-bass thud for transition
+    function playSubThud() {
+        if (audioCtx.state === 'suspended') return;
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(110, now);
+        osc.frequency.exponentialRampToValueAtTime(28, now + 0.55);
+        gain.gain.setValueAtTime(0.6, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.6);
+    }
+
     // Phase 4 & 5: Proceed & Transition
     proceedPrompt.addEventListener('click', (e) => {
         e.stopPropagation();
         
         playGlitchSound();
+        playSubThud();
         
         document.body.classList.add('system-glitch');
+        flashOverlay.style.background = 'radial-gradient(circle, rgba(255,170,51,0.9) 0%, rgba(139,0,0,0.95) 100%)';
         flashOverlay.style.opacity = '1';
         proceedPrompt.style.pointerEvents = 'none';
         
         setTimeout(() => {
             flashOverlay.style.opacity = '0';
-        }, 150);
+        }, 180);
         
         setTimeout(() => {
             document.body.style.transition = 'opacity 1s ease';

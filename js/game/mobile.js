@@ -56,8 +56,8 @@
       });
     }
 
-    // Reduce fog for perf
-    if (G.sceneTown && G.sceneTown.fog) G.sceneTown.fog.density = 0.07;
+    // Keep balanced moonlit mist density for phone screen visibility
+    if (G.sceneTown && G.sceneTown.fog) G.sceneTown.fog.density = 0.023;
 
     // Disable film grain (expensive on mobile GPU)
     var grain = document.getElementById('film-grain');
@@ -225,8 +225,11 @@
       el.closest('#mobile-action-buttons') ||
       el.closest('.mob-btn') ||
       el.closest('#battle-choices') ||
+      el.closest('#battle-tactics') ||
       el.closest('#store-menu') ||
       el.closest('#dodge-ui') ||
+      el.closest('#lore-ui') ||
+      el.closest('#ending-choice-ui') ||
       el.closest('#note-dismiss') ||
       el.closest('#btn-pickup') ||
       el.closest('#btn-continue-coin') ||
@@ -241,7 +244,7 @@
   }
 
   /* ========== MOBILE ACTION BUTTONS ========== */
-  var btnInteract, btnBack, btnMap, btnFlee;
+  var btnInteract, btnBack, btnMap, btnFlee, btnGasera, btnLore;
 
   function setupActionButtons(){
     var container = document.createElement('div');
@@ -250,12 +253,16 @@
       '<button id="mob-btn-interact" class="mob-btn mob-btn-interact" aria-label="Interact">✕</button>' +
       '<button id="mob-btn-back" class="mob-btn mob-btn-back" aria-label="Back">◀</button>' +
       '<button id="mob-btn-map" class="mob-btn mob-btn-map hidden" aria-label="Map">🗺</button>' +
+      '<button id="mob-btn-lore" class="mob-btn mob-btn-lore hidden" aria-label="Journal">📜</button>' +
+      '<button id="mob-btn-gasera" class="mob-btn mob-btn-gasera hidden" aria-label="Raise Gasera">🏮</button>' +
       '<button id="mob-btn-flee" class="mob-btn mob-btn-flee hidden" aria-label="Flee">RUN</button>';
     document.getElementById('game-container').appendChild(container);
 
     btnInteract = document.getElementById('mob-btn-interact');
     btnBack = document.getElementById('mob-btn-back');
     btnMap = document.getElementById('mob-btn-map');
+    btnLore = document.getElementById('mob-btn-lore');
+    btnGasera = document.getElementById('mob-btn-gasera');
     btnFlee = document.getElementById('mob-btn-flee');
 
     // Custom wire for interact because its key changes
@@ -270,12 +277,14 @@
 
     wire(btnBack, 'Escape');
     wire(btnMap, 'm');
+    wire(btnLore, 'j');
+    wire(btnGasera, 'f');
     wire(btnFlee, 'Escape');
 
     // Also make existing UI buttons easier to tap — increase their touch area
-    var existingBtns = document.querySelectorAll('.choice-btn, .store-btn, #note-dismiss, #btn-pickup, #btn-continue-coin, #btn-continue-map, #btn-continue-instinct');
+    var existingBtns = document.querySelectorAll('.choice-btn, .tactic-btn, .store-btn, #note-dismiss, #btn-pickup, #btn-continue-coin, #btn-continue-map, #btn-continue-instinct, #btn-close-lore');
     existingBtns.forEach(function(b){
-      b.style.minHeight = '48px';
+      b.style.minHeight = '44px';
       b.style.touchAction = 'manipulation';
     });
 
@@ -312,7 +321,7 @@
     var noteDismissEl = G.noteDismiss && G.noteDismiss();
     var noteOpen = noteDismissEl && !noteDismissEl.classList.contains('hidden');
     var showInteract = (
-      st === S.BED_NEAR_T || st === S.BED_NEAR_D || st === S.TOWN_NEAR ||
+      st === S.BED_NEAR_T || st === S.BED_NEAR_D || st === S.TOWN_NEAR || st === S.LORE ||
       (st === S.TABLE && (noteOpen || coinPickup || coinAcq)) ||
       mapAcq || instOpen
     );
@@ -330,15 +339,20 @@
     var joyEl = document.getElementById('mobile-joystick');
     if (joyEl) joyEl.style.display = showJoy ? 'block' : 'none';
 
-    // Back: table (ESC), map open, or any state where ESC is useful
+    // Back: table (ESC), map open, or journal open
     var mapEl = G.mapUI && G.mapUI();
     var mapOpen = mapEl && !mapEl.classList.contains('hidden');
-    var showBack = (st === S.TABLE || mapOpen);
+    var showBack = (st === S.TABLE || mapOpen || st === S.LORE);
     btnBack.classList.toggle('hidden', !showBack);
 
-    // Map: town walk/near with map
+    // Map, Lore Journal, Gasera Flare: town walk/near
     var showMap = G.hasMap && (st === S.TOWN_WALK || st === S.TOWN_NEAR);
     btnMap.classList.toggle('hidden', !showMap);
+    if (btnLore) btnLore.classList.toggle('hidden', !(G.hasCoin && (st === S.TOWN_WALK || st === S.TOWN_NEAR || st === S.LORE)));
+    if (btnGasera) {
+      btnGasera.classList.toggle('hidden', !(G.hasLantern && (st === S.TOWN_WALK || st === S.TOWN_NEAR)));
+      btnGasera.style.opacity = (G.lanternCooldown > 0 && G.lanternBoost <= 0) ? '0.45' : '1';
+    }
 
     // Flee: battle (non-boss)
     var showFlee = (st === S.BATTLE && G.curMonster && !G.curMonster.isBoss && G.battleActive);
@@ -410,7 +424,9 @@
         msg = 'Entering town...';
       }
     } else if (st === S.TOWN_NEAR) {
-      msg = 'Tap ✕ to enter';
+      if (G.nearLoreId) msg = 'Tap ✕ to read page';
+      else if (G.nearShrineId) msg = 'Tap ✕ to pray';
+      else msg = 'Tap ✕ to enter';
     }
 
     if (msg !== lastContextMsg) {

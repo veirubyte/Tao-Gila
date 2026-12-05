@@ -183,7 +183,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     // --- 2. Typed Subtitle Effect ---
-    const subtitleText = "By: Jake Roi Eloreta";
+    const subtitleText = "Barya ng Tadhana  •  By: Jake Roi Eloreta";
     const subtitleElement = document.getElementById("subtitle-text");
     let charIndex = 0;
 
@@ -224,8 +224,8 @@ document.addEventListener("DOMContentLoaded", () => {
             this.size = Math.random() * 2 + 1;
             this.life = Math.random() * 0.5 + 0.5; // opacity
             
-            // Randomly choose between cyan and magenta for embers
-            const colors = ['rgba(0, 240, 255, ', 'rgba(255, 0, 170, '];
+            // Warm firefly gold and ember crimson particles
+            const colors = ['rgba(255, 190, 70, ', 'rgba(190, 50, 20, '];
             this.color = colors[Math.floor(Math.random() * colors.length)];
         }
         update() {
@@ -282,12 +282,15 @@ document.addEventListener("DOMContentLoaded", () => {
     const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: !isMob });
     renderer.setSize(coinContainer.clientWidth, coinContainer.clientHeight);
     renderer.setPixelRatio(isMob ? 1 : window.devicePixelRatio);
+    renderer.outputEncoding = THREE.sRGBEncoding;
     coinContainer.appendChild(renderer.domElement);
     
     // Load Textures — different front and back
     const textureLoader = new THREE.TextureLoader();
     const coinFrontTexture = textureLoader.load('assets/coin_front.png');
+    coinFrontTexture.encoding = THREE.sRGBEncoding;
     const coinBackTexture = textureLoader.load('assets/coin_back.png');
+    coinBackTexture.encoding = THREE.sRGBEncoding;
     
     // Create Geometry and Material (Cylinder for a coin)
     const geometry = new THREE.CylinderGeometry(1.8, 1.8, 0.15, 64);
@@ -311,17 +314,17 @@ document.addEventListener("DOMContentLoaded", () => {
     coinMesh.rotation.x = Math.PI / 2;
     scene.add(coinMesh);
     
-    // Lighting
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.3);
+    // Lighting — warm colonial gold & blood-mahogany
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.45);
     scene.add(ambientLight);
     
-    const cyanLight = new THREE.PointLight(0x00f0ff, 1.5, 10);
-    cyanLight.position.set(-2, 2, 3);
-    scene.add(cyanLight);
+    const goldLight = new THREE.PointLight(0xffbb44, 1.8, 12);
+    goldLight.position.set(-2, 2, 3);
+    scene.add(goldLight);
     
-    const purpleLight = new THREE.PointLight(0x9b30ff, 1.5, 10);
-    purpleLight.position.set(2, -2, 3);
-    scene.add(purpleLight);
+    const mahoganyLight = new THREE.PointLight(0xaa3311, 1.4, 12);
+    mahoganyLight.position.set(2, -2, 3);
+    scene.add(mahoganyLight);
     
     let clock = new THREE.Clock();
     let flipVelX = 0;

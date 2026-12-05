@@ -13,7 +13,7 @@
   <div id="game-container">
     <div id="canvas-wrap"></div>
 
-    <!-- Walk UI (prompts shown during exploration) -->
+    <!-- Walk UI -->
     <div id="walk-ui">
       <div id="pixel-sign">
         <div class="sign-box">
@@ -21,11 +21,11 @@
           <span>Use Arrow Keys / WASD to Walk</span>
           <span class="sign-arrow">&#9650;</span>
         </div>
-        <div class="sign-sub">Click &amp; drag to look around</div>
+        <div class="sign-sub">Click &amp; drag to look around &bull; [F] Raise Gasera &bull; [J] Journal</div>
       </div>
       <div id="prompt-x" class="hidden">
         <div class="bounce-arrow">&#9660;</div>
-        <p>Press <kbd>X</kbd> to pick up note</p>
+        <p>Press <kbd>X</kbd> to inspect note</p>
       </div>
       <div id="prompt-building" class="hidden">
         <p class="building-msg"></p>
@@ -37,14 +37,21 @@
       <div id="hud-left">
         <div id="hud-health"></div>
       </div>
+      <div id="hud-compass" class="hidden">
+        <div class="compass-needle">&#9660;</div>
+        <div id="compass-track"></div>
+      </div>
       <div id="hud-right">
+        <div id="hud-pilak" title="Silver Pilak">&#129689; <span id="pilak-count">2</span></div>
+        <div id="hud-lore" title="Talaarawan Journal [J]">&#128220; <span id="lore-count">0</span>/7 <span class="hint-sm-inline">[J]</span></div>
+        <div id="hud-gasera" class="hidden" title="Raise Gasera [F]">&#127982; <span class="hint-sm-inline">[F]</span></div>
         <div id="hud-charm" class="hidden">&#10024; Charm</div>
-        <div id="hud-map" class="hidden">&#128506; <span class="hint-sm">[M] Map</span></div>
-        <div id="hud-keys">&#128273; <span id="key-count">0</span>/5</div>
+        <div id="hud-map" class="hidden">&#128506; <span class="hint-sm-inline">[M] Map</span></div>
+        <div id="hud-keys">&#128273; <span id="key-count">0</span>/4</div>
       </div>
     </div>
 
-    <!-- Note UI (reading the note at the table) -->
+    <!-- Note UI -->
     <div id="note-ui" class="hidden">
       <div id="note-paper">
         <p id="note-text"></p>
@@ -52,29 +59,26 @@
       <div id="note-dismiss" class="hidden">[X] Move paper aside</div>
       <div id="note-back" class="hint-sm">Press <kbd>ESC</kbd> to stand up</div>
     </div>
-    
-    <!-- Coin Pickup UI (shown after paper is moved) -->
+
+    <!-- Coin Pickup UI -->
     <div id="coin-pickup-ui" class="hidden" style="position:absolute; inset:0; z-index:15; display:flex; flex-direction:column; align-items:center; justify-content:center; pointer-events:none;">
-      <div id="btn-pickup" style="margin-top:200px; font-family:var(--pixel); font-size:18px; color:var(--gold); text-shadow:0 0 15px var(--gold); letter-spacing:2px; cursor:pointer; pointer-events:auto; animation:floatY 2s ease-in-out infinite;">[X] Pick up the coin</div>
+      <div id="btn-pickup" style="margin-top:200px; font-family:var(--pixel); font-size:18px; color:var(--gold); text-shadow:0 0 15px var(--gold); letter-spacing:2px; cursor:pointer; pointer-events:auto; animation:floatY 2s ease-in-out infinite;">[X] Pick up the coin &amp; gasera</div>
     </div>
 
-    <!-- Consolidated Coin Acquired Screen -->
-    <div id="coin-acquired-ui" class="hidden" style="position:absolute; inset:0; z-index:20; display:flex; flex-direction:column; align-items:center; justify-content:center; background:rgba(0,0,0,0.9); transition:opacity 0.6s;">
-      <h2 style="font-family:var(--title); font-size:50px; color:var(--gold); margin-bottom:10px; text-shadow:0 0 20px var(--gold);">Item Acquired</h2>
-      
-      <!-- Container for the 3D flipping coin -->
-      <div id="coin-spin-wrap" style="width:200px; height:200px; position:relative; margin:20px 0;"></div>
-      
-      <p style="font-family:var(--mono); font-size:28px; color:var(--orange); max-width:700px; text-align:center; line-height:1.4; text-shadow:0 0 10px var(--orange); margin-bottom:10px;">
-        You have acquired the Fate Coin<br/>(Barya ng Tadhana).
+    <!-- Coin Acquired Screen -->
+    <div id="coin-acquired-ui" class="hidden" style="position:absolute; inset:0; z-index:20; display:flex; flex-direction:column; align-items:center; justify-content:center; background:rgba(0,0,0,0.92); transition:opacity 0.6s;">
+      <h2 style="font-family:var(--title); font-size:50px; color:var(--gold); margin-bottom:10px; text-shadow:0 0 20px var(--gold);">Artifacts Acquired</h2>
+      <div id="coin-spin-wrap" style="width:190px; height:190px; position:relative; margin:16px 0;"></div>
+      <p style="font-family:var(--mono); font-size:26px; color:var(--orange); max-width:700px; text-align:center; line-height:1.4; text-shadow:0 0 10px var(--orange); margin-bottom:10px;">
+        Barya ng Tadhana &bull; Gasera &bull; Mapa ng Tao-Gila
       </p>
-      <p style="font-family:var(--mono); font-size:20px; color:#bbb; max-width:600px; text-align:center; margin-bottom:40px;">
-        Use this well, this shall be your greatest weapon here.
+      <p style="font-family:var(--mono); font-size:18px; color:#ccc; max-width:620px; text-align:center; margin-bottom:32px; line-height:1.5;">
+        Flip the 1995 coin to banish the dark. Press <kbd>M</kbd> to open the map, <kbd>F</kbd> to raise your Gasera flame, and <kbd>J</kbd> to read Talaarawan pages.
       </p>
       <div id="btn-continue-coin" style="font-family:var(--pixel); font-size:20px; color:var(--orange); cursor:pointer; letter-spacing:2px; animation:pulseA 1.5s infinite alternate;">[X] Continue</div>
     </div>
 
-    <!-- Map Acquired Screen -->
+    <!-- Map Acquired Screen (kept for compatibility) -->
     <div id="map-acquired-ui" class="hidden" style="position:absolute; inset:0; z-index:20; display:flex; flex-direction:column; align-items:center; justify-content:center; background:rgba(0,0,0,0.9); transition:opacity 0.6s;">
       <h2 style="font-family:var(--title); font-size:50px; color:var(--gold); margin-bottom:20px; text-shadow:0 0 20px var(--gold);">Town Map Acquired</h2>
       <p style="font-family:var(--mono); font-size:24px; color:var(--orange); max-width:700px; text-align:center; line-height:1.4; text-shadow:0 0 10px var(--orange); margin-bottom:40px;">
@@ -99,30 +103,52 @@
         <div id="monster-frame"><img id="monster-img" alt="monster"></div>
         <div id="monster-hp"></div>
         <div id="monster-name"></div>
+        <div id="monster-curse-banner"></div>
       </div>
-      <div id="battle-coin-wrap" style="position:absolute; top:25%; left:50%; transform:translateX(-50%); width:300px; height:300px; z-index:10;"></div>
+      <div id="battle-coin-wrap" style="position:absolute; top:24%; left:50%; transform:translateX(-50%); width:290px; height:290px; z-index:10;"></div>
       <div id="battle-dialogue">
         <span id="battle-text"></span><span class="cursor">_</span>
+      </div>
+      <div id="battle-tactics" class="hidden">
+        <button class="tactic-btn" id="btn-wager" title="Deal 2 DMG on hit, risk 2 DMG & 6-tile dodge on miss"><span class="ck">[W]</span> Soul Wager (2&times;)</button>
+        <button class="tactic-btn hidden" id="btn-use-salt" title="Guarantees next coin flip hits"><span class="ck">[3]</span> Blessed Salt (<span id="salt-qty">0</span>)</button>
+        <button class="tactic-btn hidden" id="btn-use-tabako" title="+3.5s dodge time and lifts curses this turn"><span class="ck">[4]</span> Tabako (<span id="tabako-qty">0</span>)</button>
       </div>
       <div id="battle-choices" class="hidden">
         <button class="choice-btn" id="btn-heads"><span class="ck">[1]</span> HEADS</button>
         <button class="choice-btn" id="btn-tails"><span class="ck">[2]</span> TAILS</button>
       </div>
       <div id="battle-result" class="hidden"></div>
-      <div id="battle-escape-hint" class="escape-hint">Press <kbd>ESC</kbd> to flee</div>
+      <div id="battle-escape-hint" class="escape-hint">Press <kbd>ESC</kbd> to flee (-1 HP)</div>
     </div>
 
     <!-- Store UI -->
     <div id="store-ui" class="hidden">
-      <img id="store-npc-portrait" src="assets/aling nena.png" class="hidden">
+      <img id="store-npc-portrait" src="assets/aling nena.png" class="hidden" alt="Aling Nena">
       <div id="store-dialogue">
-        <div class="npc-label">Aling Nena</div>
+        <div class="npc-label">Aling Nena's Sari-Sari Store</div>
         <span id="store-text"></span><span class="cursor">_</span>
       </div>
       <div id="store-menu" class="hidden">
-        <button class="store-btn" id="btn-heal">&#128167; Healing Water <span class="cost">(+4 HP, free)</span></button>
-        <button class="store-btn" id="btn-charm">&#10024; Lucky Charm <span class="cost">(costs 2 HP)</span></button>
-        <button class="store-btn" id="btn-leave">&#128682; Leave</button>
+        <button class="store-btn" id="btn-heal">&#128167; Tubig Pampagaling <span class="cost">(+4 HP &mdash; Free first visit, then 2 Pilak)</span></button>
+        <button class="store-btn" id="btn-salt-store">&#129474; Asin at Bawang <span class="cost">(Guaranteed Hit Flip &mdash; 2 Pilak)</span></button>
+        <button class="store-btn" id="btn-tabako-store">&#128684; Tabako Incense <span class="cost">(+3.5s Dodge &amp; Calm Curse &mdash; 2 Pilak)</span></button>
+        <button class="store-btn" id="btn-charm">&#10024; Anting-Anting Charm <span class="cost">(Death Save &mdash; 3 Pilak or 2 HP)</span></button>
+        <button class="store-btn" id="btn-ask-store">&#128172; Ask about Barangay Tao-Gila</button>
+        <button class="store-btn" id="btn-leave">&#128682; Step back outside</button>
+      </div>
+    </div>
+
+    <!-- Talaarawan Lore Journal Modal -->
+    <div id="lore-ui" class="hidden">
+      <div class="lore-parchment">
+        <div class="lore-header">
+          <div id="lore-date">Oktubre 31, 1995</div>
+          <h2 id="lore-title">Talaarawan ng Tao-Gila</h2>
+        </div>
+        <div id="lore-list"></div>
+        <p id="lore-body"></p>
+        <div id="btn-close-lore">[X] / [ESC] Close Journal</div>
       </div>
     </div>
 
@@ -135,14 +161,12 @@
     </div>
 
     <!-- Dodge UI -->
-    <div id="dodge-ui" class="hidden" style="position:absolute; inset:0; z-index:25; display:flex; flex-direction:column; align-items:center; justify-content:center; background:rgba(60,0,0,0.6);">
-      <h2 style="font-family:var(--pixel); font-size:40px; color:#ffdddd; text-shadow:0 0 10px red, 0 0 20px red; margin-bottom:20px; animation:shake 0.2s infinite;">DODGE: CLICK 1 → 5 IN ORDER!</h2>
+    <div id="dodge-ui" class="hidden" style="position:absolute; inset:0; z-index:25; display:flex; flex-direction:column; align-items:center; justify-content:center; background:rgba(60,0,0,0.65);">
+      <h2 id="dodge-heading" style="font-family:var(--pixel); font-size:36px; color:#ffdddd; text-shadow:0 0 10px red, 0 0 20px red; margin-bottom:20px; animation:shake 0.2s infinite;">DODGE: CLICK 1 &rarr; 5 IN ORDER!</h2>
       <div id="dodge-timer-container" style="width:400px; height:20px; background:#222; border:2px solid red; margin-bottom:30px;">
         <div id="dodge-timer-bar" style="width:100%; height:100%; background:red; transition:width 0.1s linear;"></div>
       </div>
-      <div id="dodge-tiles" style="display:flex; gap:15px;">
-        <!-- Filled by JS -->
-      </div>
+      <div id="dodge-tiles" style="display:flex; gap:15px; flex-wrap:wrap; justify-content:center;"></div>
     </div>
 
     <!-- Ending UI -->
@@ -150,14 +174,39 @@
       <div id="ending-text-box">
         <span id="ending-typed"></span><span class="cursor">_</span>
       </div>
+      <div id="ending-choice-ui" class="hidden">
+        <h2 class="ending-choice-title">The 1995 Pact Awaits Your Judgment</h2>
+        <p class="ending-choice-sub">The chest lies open before you. What will you do with the Barya ng Tadhana?</p>
+        <div class="ending-choice-btns">
+          <button class="store-btn ending-opt" id="btn-end-shatter">
+            <strong>[1] Shatter the 1995 Coin</strong>
+            <span class="cost">Break the blood debt and free every trapped soul in Tao-Gila</span>
+          </button>
+          <button class="store-btn ending-opt" id="btn-end-pocket">
+            <strong>[2] Pocket the Coin</strong>
+            <span class="cost">Claim the power for yourself and walk out of the mist alone</span>
+          </button>
+        </div>
+      </div>
       <div id="credits" class="hidden">
         <h1 class="credits-title">TAO-GILA</h1>
         <div class="credits-divider"></div>
         <p class="credits-sub">The Coin of Fate</p>
         <p class="credits-by">By: Jake Roi Eloreta</p>
         <div id="credits-coin"></div>
-        <p class="credits-thanks">Thank you for playing</p>
+        <p class="credits-thanks" id="credits-ending-tag">Thank you for playing</p>
+        <button id="btn-play-again" class="choice-btn" style="margin-top:26px;">Play Again</button>
       </div>
+    </div>
+
+    <!-- Jumpscare Overlay -->
+    <div id="jumpscare-overlay" class="hidden">
+      <img id="jumpscare-img" src="" alt="">
+      <svg id="jumpscare-claws" class="hidden" viewBox="0 0 100 100" preserveAspectRatio="none">
+        <path d="M12,8 Q45,45 86,92" stroke="#cc0011" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+        <path d="M26,4 Q56,42 94,82" stroke="#ff1122" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+        <path d="M4,24 Q38,56 74,95" stroke="#99000c" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+      </svg>
     </div>
 
     <!-- Overlays -->
@@ -177,6 +226,7 @@
   <script src="js/game/scenes_bedroom.js"></script>
   <script src="js/game/scenes_town.js"></script>
   <script src="js/game/scenes_battle.js"></script>
+  <script src="js/game/horror_director.js"></script>
   <script src="js/game/game_logic.js"></script>
   <script src="js/game/mobile.js"></script>
 </body>

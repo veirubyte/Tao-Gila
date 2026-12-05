@@ -1,77 +1,137 @@
-/* game_logic.js — Movement, Input, Transitions, Battle, Store, Ending, Render Loop */
+/* game_logic.js — Movement, Input, Dynamic Light Pool, Tactical Battle, Store, Journal, Map, Dual Endings */
 (function(){
 var G=window.TG,S=G.S;
-var stepT=0;
+var stepT=0, lastFrameTime=Date.now(), storeAskIdx=0;
 
 G.initGame=function(){
   G.cacheDom();
-  
-  // Renderer
-  G.cam=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,0.1,100);
+
+  G.cam=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,0.1,260);
   G.cam.position.set(0,G.EYE,4); G.cam.rotation.order='YXZ';
-  G.ren=new THREE.WebGLRenderer({antialias:true});
+  G.ren=new THREE.WebGLRenderer({antialias:!G.isMobile});
   G.ren.setSize(innerWidth,innerHeight); G.ren.setPixelRatio(Math.min(devicePixelRatio,2));
   G.ren.shadowMap.enabled=true; G.ren.shadowMap.type=THREE.PCFSoftShadowMap;
-  G.ren.toneMapping=THREE.ACESFilmicToneMapping; G.ren.toneMappingExposure=0.9; G.ren.outputEncoding=THREE.sRGBEncoding;
+  G.ren.toneMapping=THREE.ACESFilmicToneMapping; G.ren.toneMappingExposure=G.isMobile?1.08:0.96;
+  G.ren.outputEncoding=THREE.sRGBEncoding;
   G.canvasW().appendChild(G.ren.domElement);
 
-  // Build scenes
   G.buildBedroom(); G.buildTown(); G.buildBattleRoom(); G.buildStore(); G.buildEnding();
+  initCompass();
 
-  G.curScene=G.sceneBed; G.state=S.ANIM;
-  G.setAmbient(0.02);
-  bind(); loop();
-  startAwakening();
+  var loadedSave = G.loadProgress();
+  bind();
+
+  if (loadedSave) {
+    // Resume directly in Barangay Plaza / near house with saved items & keys
+    if (G.monstersDefeated.length > 0) G.firstBattle = false;
+    syncWorldStateVisuals();
+    G.curScene = G.sceneTown;
+    G.cam.position.set(0, G.EYE, 12);
+    G.yaw = 0; G.pitch = 0; applyCam();
+    G.state = S.TOWN_WALK;
+    G.showHUD();
+    G.setAmbient(0.04);
+    G.setTownAmbience(true);
+    toggleWhisper(true);
+    if (G.pSign()) G.pSign().style.opacity = '0';
+    G.fadeOv().classList.remove('active');
+    loop();
+  } else {
+    G.curScene=G.sceneBed; G.state=S.ANIM;
+    G.setAmbient(0.02);
+    loop();
+    startAwakening();
+  }
 };
 
+function syncWorldStateVisuals(){
+  // Hide collected lore notes, dim used shrines, ignite unlocked mansion braziers
+  var ud = G.sceneTown && G.sceneTown.userData;
+  if (!ud) return;
+  if (ud.loreMeshes) {
+    G.loreFound.forEach(function(id){
+      if (ud.loreMeshes[id]) ud.loreMeshes[id].grp.visible = false;
+    });
+  }
+  if (ud.shrineMeshes) {
+    G.shrinesUsed.forEach(function(id){
+      if (ud.shrineMeshes[id] && ud.shrineMeshes[id].halo) ud.shrineMeshes[id].halo.material.opacity = 0.12;
+    });
+  }
+  if (ud.braziers) {
+    var guardianCount = G.keysCollected.filter(function(k){ return k !== 'diwata'; }).length;
+    for (var i = 0; i < ud.braziers.length; i++) {
+      var lit = i < guardianCount;
+      ud.braziers[i].lit = lit;
+      ud.braziers[i].flame.visible = lit;
+      ud.braziers[i].halo.visible = lit;
+    }
+  }
+}
+
+function initCompass(){
+  var tr = G.compassTrack(); if (!tr) return;
+  var marks = ['H','HS','S','TS','T','TK','K','HK'];
+  var html = '';
+  for (var rep = 0; rep < 3; rep++) {
+    marks.forEach(function(m, idx){
+      html += '<span class="cmp-mark' + (idx%2===0?' cardinal':'') + '">' + m + '</span>';
+    });
+  }
+  tr.innerHTML = html;
+}
+
+function updateCompass(){
+  var tr = G.compassTrack(); if (!tr || !G.hudCompass()) return;
+  if (G.state !== S.TOWN_WALK && G.state !== S.TOWN_NEAR) return;
+  // yaw=0 faces -Z (North / Hilaga). Increasing yaw turns left (West / Kanluran).
+  var deg = ((-G.yaw * 180 / Math.PI) % 360 + 360) % 360;
+  var trackW = 8 * 44; // 352px per full 360 cycle
+  var centerOffset = 110; // half of #hud-compass width (220px)
+  var px = centerOffset - 22 - trackW - (deg / 360) * trackW;
+  tr.style.transform = 'translateX(' + px.toFixed(1) + 'px)';
+}
+
 function startAwakening(){
-  G.trans=true; G.fadeOv().classList.add('active'); // start black
-  // Lying in bed looking slightly towards the room
+  G.trans=true; G.fadeOv().classList.add('active');
   G.cam.position.set(4.2, G.EYE-0.4, 4.2);
-  G.yaw=Math.PI/2.5; G.pitch=Math.PI/4; 
+  G.yaw=Math.PI/2.5; G.pitch=Math.PI/4;
   applyCam();
-  
+
   setTimeout(function(){
-    // First blink open
     G.fadeOv().style.transition='opacity 0.4s';
     G.fadeOv().classList.remove('active');
-    snd('step'); 
+    snd('step');
     setTimeout(function(){
-      // Blink close
       G.fadeOv().classList.add('active');
       setTimeout(function(){
-        // Open eyes and sit up
         G.fadeOv().style.transition='opacity 1s ease';
         G.fadeOv().classList.remove('active');
-        
+
         G.camAnim.on=true; G.camAnim.type='wake'; G.camAnim.t=0;
         G.camAnim.sp=G.cam.position.clone();
         G.camAnim.sy=G.yaw; G.camAnim.spitch=G.pitch;
-        
+
         var sitUp = setInterval(function(){
           G.camAnim.t+=0.02;
           var t = G.camAnim.t;
           if (t > 1) t = 1;
-          // easeOutCubic
           var easeT = 1 - Math.pow(1 - t, 3);
-          
+
           var ep=new THREE.Vector3(3.5, G.EYE, 3.5);
           G.cam.position.lerpVectors(G.camAnim.sp,ep,easeT);
-          // Face toward table from bed position
           var toTable = Math.atan2(ep.x - G.TBL.x, ep.z - G.TBL.z);
           G.yaw = G.camAnim.sy + (toTable - G.camAnim.sy)*easeT;
           G.pitch = G.camAnim.spitch + (0 - G.camAnim.spitch)*easeT;
-          
-          // Apply rotation directly during interval since applyCam() skips when animating
+
           G.cam.rotation.y = G.yaw;
           G.cam.rotation.x = G.pitch;
 
-          if(t>=1){ 
-            clearInterval(sitUp); 
-            G.camAnim.on=false; 
-            G.state=S.BED_WALK; 
-            G.trans=false; 
-            // Restore default fade transition
+          if(t>=1){
+            clearInterval(sitUp);
+            G.camAnim.on=false;
+            G.state=S.BED_WALK;
+            G.trans=false;
             G.fadeOv().style.transition='opacity 0.6s ease';
           }
         }, 16);
@@ -82,7 +142,7 @@ function startAwakening(){
 
 /* ---- MOVEMENT ---- */
 function move(){
-  if(G.state===S.ANIM||G.state===S.TABLE||G.state===S.BATTLE||G.state===S.STORE||G.state===S.ENDING||G.state===S.DEAD||G.camAnim.on||G.trans)return;
+  if(G.state===S.ANIM||G.state===S.TABLE||G.state===S.BATTLE||G.state===S.STORE||G.state===S.ENDING||G.state===S.DEAD||G.state===S.LORE||G.state===S.ENDING_CHOICE||G.camAnim.on||G.trans)return;
   var cam=G.cam,fwd=new THREE.Vector3();cam.getWorldDirection(fwd);fwd.y=0;fwd.normalize();
   var rt=new THREE.Vector3();rt.crossVectors(fwd,new THREE.Vector3(0,1,0)).normalize();
   var w=false;
@@ -90,23 +150,21 @@ function move(){
   if(G.keys['ArrowDown']||G.keys['s']||G.keys['S']){cam.position.addScaledVector(fwd,-G.SPD);w=true;}
   if(G.keys['ArrowLeft']||G.keys['a']||G.keys['A']){cam.position.addScaledVector(rt,-G.SPD);w=true;}
   if(G.keys['ArrowRight']||G.keys['d']||G.keys['D']){cam.position.addScaledVector(rt,G.SPD);w=true;}
-  // Collision
+
   if(G.curScene===G.sceneBed){
     cam.position.x=Math.max(-5,Math.min(5,cam.position.x));
     cam.position.z=Math.max(-5.5,Math.min(5,cam.position.z));
     var dp=new THREE.Vector2(cam.position.x,cam.position.z);
     if(dp.length()<0.8){dp.normalize().multiplyScalar(0.8);cam.position.x=dp.x;cam.position.z=dp.y;}
   } else if(G.curScene===G.sceneTown){
-    cam.position.x=Math.max(-25,Math.min(25,cam.position.x));
-    cam.position.z=Math.max(-180,Math.min(8,cam.position.z));
+    cam.position.x=Math.max(-70,Math.min(70,cam.position.x));
+    cam.position.z=Math.max(-152,Math.min(26,cam.position.z));
     for(var i=0; i<G.BLDGS.length; i++){
       var b = G.BLDGS[i];
       var bw = b.id==='mansion' ? b.w+6 : b.w;
-      var pad = 0.5;
-      var minX = b.x - bw/2 - pad;
-      var maxX = b.x + bw/2 + pad;
-      var minZ = b.z - b.d/2 - pad;
-      var maxZ = b.z + b.d/2 + pad;
+      var pad = 0.55;
+      var minX = b.x - bw/2 - pad, maxX = b.x + bw/2 + pad;
+      var minZ = b.z - b.d/2 - pad, maxZ = b.z + b.d/2 + pad;
       if(cam.position.x>minX && cam.position.x<maxX && cam.position.z>minZ && cam.position.z<maxZ){
         var d1=cam.position.x-minX, d2=maxX-cam.position.x, d3=cam.position.z-minZ, d4=maxZ-cam.position.z;
         var m=Math.min(d1,d2,d3,d4);
@@ -116,12 +174,21 @@ function move(){
         else if(m===d4) cam.position.z=maxZ;
       }
     }
+    // Wishing Well & Giant Balete solid cylinders
+    [G.WELL_POS, G.BALETE_POS].forEach(function(obs){
+      var dx = cam.position.x - obs.x, dz = cam.position.z - obs.z;
+      var d = Math.sqrt(dx*dx + dz*dz);
+      if (d < obs.r && d > 0.001) {
+        cam.position.x = obs.x + (dx/d)*obs.r;
+        cam.position.z = obs.z + (dz/d)*obs.r;
+      }
+    });
   }
-  // Head bob
+
   if(w){
     G.bobT+=G.BOB_S*0.016; cam.position.y=G.EYE+Math.sin(G.bobT)*G.BOB_A;
     cam.rotation.z=Math.sin(G.bobT*0.5)*G.BOB_R; G.walking=true;
-    stepT+=0.016; if(stepT>0.4){snd('step');stepT=0;}
+    stepT+=0.016; if(stepT>0.38){snd('step');stepT=0;}
   } else {
     cam.position.y+=(G.EYE-cam.position.y)*0.08; cam.rotation.z*=0.9;
     if(G.walking){G.bobT=0;G.walking=false;stepT=0;}
@@ -135,12 +202,12 @@ function checkNear(){
   if(G.curScene===G.sceneBed&&G.state<=S.BED_NEAR_D){
     var dT=cam.position.distanceTo(new THREE.Vector3(G.TBL.x,G.EYE,G.TBL.z));
     var dD=cam.position.distanceTo(new THREE.Vector3(G.DOOR.x,G.EYE,G.DOOR.z));
-    
-    if(dD < 0.6){
+
+    if(dD < 0.7){
       if(!G.hasCoin) {
         if(G.state!==S.BED_NEAR_D){
           G.state=S.BED_NEAR_D; hide(G.pX());
-          if(G.pBldgMsg()) G.pBldgMsg().textContent = "You are not yet ready, explore the room first";
+          if(G.pBldgMsg()) G.pBldgMsg().textContent = "Inspect the table first before stepping outside";
           show(G.pBldg());
         }
       } else if(!G.trans) {
@@ -151,49 +218,75 @@ function checkNear(){
       var targetPos = new THREE.Vector3(G.TBL.x, 0.8, G.TBL.z);
       var dirToT = new THREE.Vector3().subVectors(targetPos, cam.position).normalize();
       var camDir = new THREE.Vector3(); cam.getWorldDirection(camDir);
-      var facingT = camDir.dot(dirToT) > 0.7;
+      var facingT = camDir.dot(dirToT) > 0.65;
 
-      if(dT < 2.5 && facingT && !G.hasCoin){
+      if(dT < 2.6 && facingT && !G.hasCoin){
         if(G.state!==S.BED_NEAR_T){G.state=S.BED_NEAR_T;show(G.pX());hide(G.pBldg());}
       } else {
         if(G.state!==S.BED_WALK){G.state=S.BED_WALK;hide(G.pX());hide(G.pBldg());}
       }
     }
-    
     if(G.pSign())G.pSign().style.opacity=Math.max(0,1-1.5/Math.min(dT,dD));
   }
+
   if(G.curScene===G.sceneTown&&(G.state===S.TOWN_WALK||G.state===S.TOWN_NEAR)){
-    var nearest=null,nd=999;
+    var nearestType=null, nearestObj=null, nd=999;
+
+    // 1. Building doors
     var doors=G.sceneTown.userData.bldgDoors;
     for(var i=0;i<doors.length;i++){
       var d=cam.position.distanceTo(doors[i].pos);
-      if(d<nd){nd=d;nearest=doors[i];}
+      if(d<G.NEAR_BLDG && d<nd){nd=d; nearestType='bldg'; nearestObj=doors[i];}
     }
-    if(nearest&&nd<G.NEAR_BLDG){
-      var b=nearest.data;
+    // 2. Unread Lore Pages
+    G.LORE_NOTES.forEach(function(ln){
+      if(G.loreFound.indexOf(ln.id)>=0) return;
+      var d=Math.hypot(cam.position.x-ln.x, cam.position.z-ln.z);
+      if(d<G.NEAR_PROP && d<nd){nd=d; nearestType='lore'; nearestObj=ln;}
+    });
+    // 3. Unused Candle Shrines
+    G.SHRINES.forEach(function(sh){
+      if(G.shrinesUsed.indexOf(sh.id)>=0) return;
+      var d=Math.hypot(cam.position.x-sh.x, cam.position.z-sh.z);
+      if(d<G.NEAR_PROP && d<nd){nd=d; nearestType='shrine'; nearestObj=sh;}
+    });
+
+    if(nearestType==='bldg'){
+      var b=nearestObj.data;
+      var guardianKeys = G.keysCollected.filter(function(k){return k!=='diwata';}).length;
       var canE=false, msg='';
-      if(b.type==='safe') { canE=true; msg=b.name; }
-      else if(b.type==='store') { canE=!G.storeUsed; msg=canE?b.name:'The store is closed.'; }
-      else if(b.type==='monster') { canE=G.monstersDefeated.indexOf(b.monster)<0; msg=canE?b.name:'Cleared.'; }
-      else if(b.type==='boss') { canE=G.keysCollected.length>=4; msg=canE?b.name:'Locked. Need '+G.keysCollected.length+'/4 keys.'; }
-      
-      if(nd < 0.6 && canE && !G.trans) {
-        G.nearBldgId = nearest.id;
+      if(b.type==='safe') { canE=true; msg='[X] Enter '+b.name; }
+      else if(b.type==='store') { canE=true; msg='[X] Enter '+b.name; }
+      else if(b.type==='monster') { canE=G.monstersDefeated.indexOf(b.monster)<0; msg=canE?'[X] Confront '+b.name:b.name+' (Cleared)'; }
+      else if(b.type==='boss') { canE=guardianKeys>=4; msg=canE?'[X] Enter '+b.name:'Locked — Need '+guardianKeys+'/4 Guardian Keys'; }
+
+      if(nd < 0.7 && canE && !G.trans) {
+        G.nearBldgId = nearestObj.id; G.nearLoreId = null; G.nearShrineId = null;
         enterBuilding();
         return;
       }
-      
-      if(G.nearBldgId!==nearest.id || (G.pBldgMsg() && G.pBldgMsg().textContent!==msg)){
-        G.nearBldgId=nearest.id; G.state=S.TOWN_NEAR;
-        if(b.id !== 'home') {
-          if(G.pBldgMsg())G.pBldgMsg().textContent=msg;
-          show(G.pBldg());
-        } else {
-          hide(G.pBldg());
-        }
+      G.nearBldgId = nearestObj.id; G.nearLoreId = null; G.nearShrineId = null;
+      G.state = S.TOWN_NEAR;
+      if(b.id !== 'home') {
+        if(G.pBldgMsg() && G.pBldgMsg().textContent!==msg) G.pBldgMsg().textContent=msg;
+        show(G.pBldg());
+      } else {
+        hide(G.pBldg());
       }
+    } else if(nearestType==='lore'){
+      G.nearLoreId = nearestObj.id; G.nearBldgId = null; G.nearShrineId = null;
+      G.state = S.TOWN_NEAR;
+      var lmsg = '[X] Read Torn Page: ' + nearestObj.title;
+      if(G.pBldgMsg() && G.pBldgMsg().textContent!==lmsg) G.pBldgMsg().textContent=lmsg;
+      show(G.pBldg());
+    } else if(nearestType==='shrine'){
+      G.nearShrineId = nearestObj.id; G.nearBldgId = null; G.nearLoreId = null;
+      G.state = S.TOWN_NEAR;
+      var smsg = '[X] Offer Prayer at ' + nearestObj.name + ' (+2 Pilak, +1 HP)';
+      if(G.pBldgMsg() && G.pBldgMsg().textContent!==smsg) G.pBldgMsg().textContent=smsg;
+      show(G.pBldg());
     } else {
-      if(G.state===S.TOWN_NEAR){G.state=S.TOWN_WALK;G.nearBldgId=null;hide(G.pBldg());}
+      if(G.state===S.TOWN_NEAR){G.state=S.TOWN_WALK;G.nearBldgId=null;G.nearLoreId=null;G.nearShrineId=null;hide(G.pBldg());}
     }
   }
 }
@@ -211,35 +304,33 @@ function startDown(){
 }
 function tickDown(){
   if(!G.camAnim.on || G.camAnim.type !== 'table') return;
-  G.camAnim.t += 0.007; 
+  G.camAnim.t += 0.008;
   var t = G.camAnim.t < 0.5 ? 4 * G.camAnim.t * G.camAnim.t * G.camAnim.t : 1 - Math.pow(-2 * G.camAnim.t + 2, 3) / 2;
   if(t > 1) t = 1;
-  
+
   var ep = new THREE.Vector3(0.1, 1.75, 0.0);
   G.cam.position.lerpVectors(G.camAnim.sp, ep, t);
-  G.yaw   = G.camAnim.sy     + (0    - G.camAnim.sy)     * t;
+  G.yaw = G.camAnim.sy + (0 - G.camAnim.sy) * t;
   G.pitch = G.camAnim.spitch + (-Math.PI / 2 - G.camAnim.spitch) * t;
   G.cam.rotation.y = G.yaw; G.cam.rotation.x = G.pitch;
-  
-  // Fade to black as we approach the end
+
   if(t >= 0.8) G.fadeOv().style.opacity = (t - 0.8) / 0.2;
-  
+
   if(G.camAnim.t >= 1){
-    G.camAnim.on = false; 
-    G.fadeOv().classList.add('active'); // Ensure full black
+    G.camAnim.on = false;
+    G.fadeOv().classList.add('active');
     setTimeout(function(){
-      G.walkUI().style.display = 'none'; 
+      G.walkUI().style.display = 'none';
       show(G.noteUI());
-      // Hide 3D note — player is conceptually "holding" it
       var n3d = G.sceneBed.userData.note3d;
       if(n3d) n3d.visible = false;
       G.state = G.S.TABLE;
-      G.noteText().textContent = "You are not dreaming. This is Tao-Gila \u2014 a barangay trapped between worlds. The creatures here feed on fear. Only the Barya ng Tadhana \u2014 the Coin of Fate \u2014 can banish them. Find the five keys. Free this place. You are our last hope.";
+      G.noteText().textContent = "You are not dreaming. This is Tao-Gila — a barangay trapped between worlds. The creatures here feed on fear. Only the Barya ng Tadhana — the Coin of Fate — can banish them. Find the keys. Free this place. You are our last hope.";
       show(G.noteDismiss());
-      setTimeout(function(){ 
-        G.fadeOv().classList.remove('active'); 
-        G.fadeOv().style.opacity = ''; 
-        G.trans = false; 
+      setTimeout(function(){
+        G.fadeOv().classList.remove('active');
+        G.fadeOv().style.opacity = '';
+        G.trans = false;
       }, 400);
     }, 300);
   }
@@ -248,14 +339,11 @@ function tickDown(){
 function standUp(){
   if(G.trans)return; G.trans=true; snd('click');
   G._paperMoving=false;
-  // Restore 3D note if player backs out via ESC before sliding it
   var n3d = G.sceneBed.userData.note3d;
   if(n3d && !G.hasCoin){ n3d.visible=true; n3d.position.set(0.1,0.801,-0.1); n3d.rotation.set(-Math.PI/2,0,-0.05); }
   G.fadeOv().classList.add('active');
   setTimeout(function(){
     hide(G.noteUI()); hide(G.coinAcquiredUI()); G.walkUI().style.display='';
-    // Return player to a position closer to the table (Z=2.0)
-    // Set yaw to 0 to face the table/door
     G.cam.position.set(0,G.EYE,2.0); G.yaw=0; G.pitch=0; G.state=S.BED_WALK;
     setTimeout(function(){
       G.fadeOv().classList.remove('active');
@@ -263,14 +351,19 @@ function standUp(){
     }, 400);
   }, 400);
 }
+
 function pickupCoin(){
   snd('glitch'); snd('correct');
   hide(G.coinPickupUI());
-  if(G.sceneBed.userData.coin3d){G.sceneBed.remove(G.sceneBed.userData.coin3d);G.sceneBed.remove(G.sceneBed.userData.coinGlow);}
+  if(G.sceneBed.userData.coin3d){G.sceneBed.remove(G.sceneBed.userData.coin3d);G.sceneBed.remove(G.sceneBed.userData.coinGlow);if(G.sceneBed.userData.coinHalo)G.sceneBed.remove(G.sceneBed.userData.coinHalo);}
+  if(G.sceneBed.userData.lampGroup){G.sceneBed.userData.lampGroup.visible = false;}
+  G.hasCoin = true;
+  G.hasLantern = true;
+  G.hasMap = true;
   G.showHUD();
+  G.saveProgress();
   show(G.coinAcquiredUI());
   initUICoin();
-  G.hasCoin = true;
 }
 
 var uiCoinScene, uiCoinRen, uiCoinCam, uiCoinMesh, uiCoinGroup, uiCoinAnimId;
@@ -281,30 +374,25 @@ function initUICoin(){
     uiCoinCam = new THREE.PerspectiveCamera(45, 1, 0.1, 10);
     uiCoinCam.position.z = 6;
     uiCoinRen = new THREE.WebGLRenderer({alpha:true, antialias:!G.isMobile});
-    uiCoinRen.setSize(200, 200); uiCoinRen.setPixelRatio(G.isMobile ? 1 : window.devicePixelRatio);
+    uiCoinRen.setSize(190, 190); uiCoinRen.setPixelRatio(G.isMobile ? 1 : window.devicePixelRatio);
+    uiCoinRen.outputEncoding = THREE.sRGBEncoding;
     wrap.appendChild(uiCoinRen.domElement);
-    
+
     var tl = new THREE.TextureLoader();
     var cFrontT = tl.load('assets/coin_front.png'); cFrontT.encoding = THREE.sRGBEncoding;
     var cBackT = tl.load('assets/coin_back.png'); cBackT.encoding = THREE.sRGBEncoding;
+    var sideM = new THREE.MeshStandardMaterial({ color: 0xb09058, metalness: 0.85, roughness: 0.45 });
+    var frontM = new THREE.MeshStandardMaterial({ map: cFrontT, metalness: 0.72, roughness: 0.38 });
+    var backM = new THREE.MeshStandardMaterial({ map: cBackT, metalness: 0.72, roughness: 0.38 });
 
-    var sideM = new THREE.MeshStandardMaterial({ color: 0x989088, metalness: 0.85, roughness: 0.6 });
-    var frontM = new THREE.MeshStandardMaterial({ map: cFrontT, metalness: 0.7, roughness: 0.4 });
-    var backM = new THREE.MeshStandardMaterial({ map: cBackT, metalness: 0.7, roughness: 0.4 });
-    var mats = [sideM, frontM, backM];
-    
-    uiCoinMesh = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 1.8, 0.15, 64), mats);
-    // Orient the mesh locally so faces are vertical
+    uiCoinMesh = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 1.8, 0.15, 64), [sideM, frontM, backM]);
     uiCoinMesh.rotation.x = Math.PI/2;
-    
-    // Use a Group to handle the world-space flip cleanly
-    uiCoinGroup = new THREE.Group();
-    uiCoinGroup.add(uiCoinMesh);
-    uiCoinScene.add(uiCoinGroup);
-    
-    var l1 = new THREE.PointLight(0x00f0ff, 1.5, 10); l1.position.set(-2, 2, 3); uiCoinScene.add(l1);
-    var l2 = new THREE.PointLight(0x9b30ff, 1.5, 10); l2.position.set(2, -2, 3); uiCoinScene.add(l2);
-    uiCoinScene.add(new THREE.AmbientLight(0xffffff, 0.3));
+    uiCoinGroup = new THREE.Group(); uiCoinGroup.add(uiCoinMesh); uiCoinScene.add(uiCoinGroup);
+
+    // Warm colonial gold & mahogany lights (NO neon cyan/purple!)
+    var l1 = new THREE.PointLight(0xffbb44, 1.8, 10); l1.position.set(-2, 2, 3); uiCoinScene.add(l1);
+    var l2 = new THREE.PointLight(0xaa3311, 1.4, 10); l2.position.set(2, -2, 3); uiCoinScene.add(l2);
+    uiCoinScene.add(new THREE.AmbientLight(0xffffff, 0.45));
   }
 
   if(uiCoinAnimId) cancelAnimationFrame(uiCoinAnimId);
@@ -313,11 +401,8 @@ function initUICoin(){
     if(!G.coinAcquiredUI().classList.contains('hidden')){
       uiCoinAnimId = requestAnimationFrame(anim);
       var t = clock.getElapsedTime();
-      // Rotate the GROUP around the vertical Y-axis for a clean left-to-right flip
-      uiCoinGroup.rotation.y = t * 2.2; 
-      
-      // Levitation on the group as well
-      uiCoinGroup.position.y = Math.sin(t * 1.2) * 0.25; 
+      uiCoinGroup.rotation.y = t * 2.2;
+      uiCoinGroup.position.y = Math.sin(t * 1.2) * 0.25;
       uiCoinRen.render(uiCoinScene, uiCoinCam);
     } else {
       uiCoinAnimId = null;
@@ -334,28 +419,24 @@ function initBattleCoin(){
     batCoinCam = new THREE.PerspectiveCamera(55, 1, 0.1, 10);
     batCoinCam.position.z = 6;
     batCoinRen = new THREE.WebGLRenderer({alpha:true, antialias:!G.isMobile});
-    batCoinRen.setSize(300, 300); batCoinRen.setPixelRatio(G.isMobile ? 1 : window.devicePixelRatio);
+    batCoinRen.setSize(290, 290); batCoinRen.setPixelRatio(G.isMobile ? 1 : window.devicePixelRatio);
+    batCoinRen.outputEncoding = THREE.sRGBEncoding;
     wrap.appendChild(batCoinRen.domElement);
-    
+
     var tl = new THREE.TextureLoader();
     var cFrontT = tl.load('assets/coin_front.png'); cFrontT.encoding = THREE.sRGBEncoding;
     var cBackT = tl.load('assets/coin_back.png'); cBackT.encoding = THREE.sRGBEncoding;
+    var sideM = new THREE.MeshStandardMaterial({ color: 0xb09058, metalness: 0.85, roughness: 0.45 });
+    var frontM = new THREE.MeshStandardMaterial({ map: cFrontT, metalness: 0.72, roughness: 0.38 });
+    var backM = new THREE.MeshStandardMaterial({ map: cBackT, metalness: 0.72, roughness: 0.38 });
 
-    var sideM = new THREE.MeshStandardMaterial({ color: 0x989088, metalness: 0.85, roughness: 0.6 });
-    var frontM = new THREE.MeshStandardMaterial({ map: cFrontT, metalness: 0.7, roughness: 0.4 });
-    var backM = new THREE.MeshStandardMaterial({ map: cBackT, metalness: 0.7, roughness: 0.4 });
-    var mats = [sideM, frontM, backM];
-    
-    batCoinMesh = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 0.12, 64), mats);
+    batCoinMesh = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 0.12, 64), [sideM, frontM, backM]);
     batCoinMesh.rotation.x = Math.PI/2;
-    
-    batCoinGroup = new THREE.Group();
-    batCoinGroup.add(batCoinMesh);
-    batCoinScene.add(batCoinGroup);
-    
-    var l1 = new THREE.PointLight(0x00f0ff, 1.5, 10); l1.position.set(-2, 2, 3); batCoinScene.add(l1);
-    var l2 = new THREE.PointLight(0x9b30ff, 1.5, 10); l2.position.set(2, -2, 3); batCoinScene.add(l2);
-    batCoinScene.add(new THREE.AmbientLight(0xffffff, 0.3));
+    batCoinGroup = new THREE.Group(); batCoinGroup.add(batCoinMesh); batCoinScene.add(batCoinGroup);
+
+    var l1 = new THREE.PointLight(0xffbb44, 1.8, 10); l1.position.set(-2, 2, 3); batCoinScene.add(l1);
+    var l2 = new THREE.PointLight(0xaa3311, 1.4, 10); l2.position.set(2, -2, 3); batCoinScene.add(l2);
+    batCoinScene.add(new THREE.AmbientLight(0xffffff, 0.45));
   }
   wrap.style.display = 'block';
   batCoinGroup.rotation.set(0,0,0);
@@ -370,12 +451,11 @@ function hideBattleCoin(){
 
 function movePaperAside(){
   if(G._paperMoving)return; G._paperMoving=true;
-  snd('step');
+  snd('paper');
   hide(G.noteDismiss());
   hide(G.noteUI());
   var n = G.sceneBed.userData.note3d;
   if(n){
-    // Restore note to its original position and make it visible before animating
     n.position.set(0.1, 0.801, -0.1);
     n.rotation.set(-Math.PI/2, 0, -0.05);
     n.visible = true;
@@ -404,78 +484,229 @@ function enterTown(){
   if(G.trans)return; G.trans=true; snd('click');
   G.fadeOv().classList.add('active');
   setTimeout(function(){
-    G.curScene=G.sceneTown; G.cam.position.set(0,G.EYE,1.0); G.yaw=0; G.pitch=0;
-    G.state=S.TOWN_WALK; G.setAmbient(0.04);
+    syncWorldStateVisuals();
+    G.curScene=G.sceneTown; G.cam.position.set(0,G.EYE,12.5); G.yaw=0; G.pitch=0;
+    G.state=S.TOWN_WALK; G.setAmbient(0.04); G.setTownAmbience(true);
+    G.updateHUD();
     toggleWhisper(true);
     hide(G.pX());
     setTimeout(function(){G.fadeOv().classList.remove('active');G.trans=false;},600);
   },500);
 }
+
 function enterBuilding(){
   if(G.trans||!G.nearBldgId)return;
   var b=null;
   for(var i=0;i<G.BLDGS.length;i++){if(G.BLDGS[i].id===G.nearBldgId){b=G.BLDGS[i];break;}}
   if(!b)return;
   if(b.type==='safe'){ enterHouse(); return; }
-  if(b.type==='store'){if(G.storeUsed)return; openStore(); return;}
-  if(b.type==='monster'){if(G.monstersDefeated.indexOf(b.monster)>=0)return; startBattle(b.monster);return;}
-  if(b.type==='boss'){if(G.keysCollected.length<4)return; startBattle('diwata');return;}
+  if(b.type==='store'){ openStore(); return; }
+  if(b.type==='monster'){ if(G.monstersDefeated.indexOf(b.monster)>=0)return; startBattle(b.monster); return; }
+  if(b.type==='boss'){
+    var gk = G.keysCollected.filter(function(k){return k!=='diwata';}).length;
+    if(gk<4)return;
+    startBattle('diwata'); return;
+  }
 }
 
 function enterHouse(){
   if(G.trans)return; G.trans=true; snd('click');
-  toggleWhisper(false);
+  toggleWhisper(false); G.setTownAmbience(false);
   G.fadeOv().classList.add('active');
   setTimeout(function(){
-    G.curScene=G.sceneBed; 
-    // Spawn player inside the bedroom, safely out of the auto-exit radius, facing the table
-    G.cam.position.set(G.DOOR.x, G.EYE, G.DOOR.z + 1.8); 
-    G.yaw=0; G.pitch=0; 
-    G.state=S.BED_WALK; G.setAmbient(0.02);
+    G.curScene=G.sceneBed;
+    G.cam.position.set(G.DOOR.x, G.EYE, G.DOOR.z + 1.8);
+    G.yaw=0; G.pitch=0;
+    G.state=S.BED_WALK; G.setAmbient(0.02); G.updateHUD();
     hide(G.pBldg()); hide(G.pX());
     setTimeout(function(){G.fadeOv().classList.remove('active');G.trans=false;},600);
   },500);
 }
 
+/* ---- LORE JOURNAL & SHRINES ---- */
+function openLorePage(id){
+  var note = null;
+  for (var i = 0; i < G.LORE_NOTES.length; i++) {
+    if (G.LORE_NOTES[i].id === id) { note = G.LORE_NOTES[i]; break; }
+  }
+  if (!note) return;
+  var isNew = G.loreFound.indexOf(id) < 0;
+  if (isNew) {
+    G.loreFound.push(id);
+    G.pilak += 1;
+    var ud = G.sceneTown && G.sceneTown.userData;
+    if (ud && ud.loreMeshes && ud.loreMeshes[id]) ud.loreMeshes[id].grp.visible = false;
+    G.updateHUD();
+    G.saveProgress();
+  }
+  snd('paper');
+  showLoreModal(id, isNew);
+}
+
+function openLoreJournal(){
+  if (G.trans || G.state===S.BATTLE || G.state===S.STORE || G.state===S.ENDING || G.state===S.ENDING_CHOICE) return;
+  snd('paper');
+  var firstId = G.loreFound.length ? G.loreFound[G.loreFound.length - 1] : G.LORE_NOTES[0].id;
+  showLoreModal(firstId, false);
+}
+
+function showLoreModal(activeId, justFound){
+  G._prevStateBeforeLore = (G.state === S.LORE) ? G._prevStateBeforeLore : G.state;
+  G.state = S.LORE;
+  hide(G.pBldg());
+
+  var listEl = G.loreList();
+  if (listEl) {
+    listEl.innerHTML = '';
+    G.LORE_NOTES.forEach(function(ln, idx){
+      var unlocked = G.loreFound.indexOf(ln.id) >= 0;
+      var btn = document.createElement('button');
+      btn.className = 'lore-tab' + (ln.id === activeId ? ' active' : '') + (!unlocked ? ' locked' : '');
+      btn.textContent = unlocked ? ('Page ' + (idx+1)) : '???';
+      if (unlocked) {
+        btn.onclick = function(){ snd('click'); showLoreModal(ln.id, false); };
+      }
+      listEl.appendChild(btn);
+    });
+  }
+
+  var activeNote = null;
+  for (var i = 0; i < G.LORE_NOTES.length; i++) {
+    if (G.LORE_NOTES[i].id === activeId) { activeNote = G.LORE_NOTES[i]; break; }
+  }
+  var unlockedActive = activeNote && G.loreFound.indexOf(activeNote.id) >= 0;
+  if (unlockedActive) {
+    G.loreDate().textContent = activeNote.date + (justFound ? '  •  NEW PAGE FOUND (+1 Pilak)' : '');
+    G.loreTitle().textContent = activeNote.title;
+    G.loreBody().textContent = activeNote.text;
+  } else {
+    G.loreDate().textContent = 'Talaarawan ng Tao-Gila';
+    G.loreTitle().textContent = 'No Pages Discovered Yet';
+    G.loreBody().textContent = 'Search the cursed barangay for glowing torn journal pages on crates and shrines to uncover what happened in October 1995.';
+  }
+  show(G.loreUI());
+}
+
+function closeLoreModal(){
+  if (!G.loreUI() || G.loreUI().classList.contains('hidden')) return;
+  snd('click');
+  hide(G.loreUI());
+  G.state = (G._prevStateBeforeLore && G._prevStateBeforeLore !== S.LORE) ? G._prevStateBeforeLore : S.TOWN_WALK;
+  G.updateHUD();
+}
+
+function useShrine(id){
+  if (G.shrinesUsed.indexOf(id) >= 0) return;
+  G.shrinesUsed.push(id);
+  G.pilak += 2;
+  G.heal(1);
+  snd('shrine');
+  var ud = G.sceneTown && G.sceneTown.userData;
+  if (ud && ud.shrineMeshes && ud.shrineMeshes[id] && ud.shrineMeshes[id].halo) {
+    ud.shrineMeshes[id].halo.material.opacity = 0.12;
+  }
+  G.updateHUD();
+  G.saveProgress();
+  if (G.pBldgMsg()) {
+    G.pBldgMsg().textContent = "Shrine blessed you: +2 Pilak & +1 HP";
+    show(G.pBldg());
+    setTimeout(function(){ if(G.state===S.TOWN_WALK) hide(G.pBldg()); }, 2000);
+  }
+  G.nearShrineId = null; G.state = S.TOWN_WALK;
+}
+
+/* ---- GASERA LANTERN FLARE ---- */
+function toggleGaseraFlare(){
+  if (!G.hasLantern || (G.state !== S.TOWN_WALK && G.state !== S.TOWN_NEAR)) return;
+  if (G.lanternCooldown > 0) return;
+  G.lanternBoost = 5.0;
+  G.lanternCooldown = 10.0;
+  snd('lantern');
+  if (G.hudGasera()) { G.hudGasera().classList.add('flaring'); }
+}
+
 /* ---- BATTLE ---- */
 function startBattle(mid){
-  G.trans=true; snd('glitch'); toggleWhisper(false);
+  G.trans=true; snd('glitch'); toggleWhisper(false); G.setTownAmbience(false);
   G.fadeOv().classList.add('active');
   snd('enter_' + mid);
   var mon=G.MON[mid]; G.curMonster=mon; G.monsterHP=mon.hp; G.battleActive=false; G.turnCount=0;
-  // Set battle room colors
-  if(G.sceneBattle.userData.light1){G.sceneBattle.userData.light1.color.setHex(mon.color);G.sceneBattle.userData.light2.color.setHex(mon.color);}
+  G.wagerActive=false; G.guaranteedFlip=false; G.calmActive=false; G.bossPhase2=false;
+
+  if(G.sceneBattle.userData.light1){G.sceneBattle.userData.light1.color.setHex(mon.color);G.sceneBattle.userData.light2.color.setHex(0xffaa33);}
   setTimeout(function(){
     G.curScene=G.sceneBattle; G.cam.position.set(0,G.EYE,2); G.yaw=0; G.pitch=0;
-    G.state=S.BATTLE; hide(G.pBldg()); show(G.battleUI()); 
-    // Don't show coin immediately on first battle
+    G.state=S.BATTLE; hide(G.pBldg()); show(G.battleUI()); G.updateHUD();
     if (G.firstBattle !== undefined) initBattleCoin();
     G.monImg().src=mon.img; G.monName().textContent=mon.name;
+    if (G.monsterCurseBanner()) G.monsterCurseBanner().textContent = mon.curseHint || '';
     updateMonHP();
-    G.typeWrite(G.batText(),mon.name+": "+mon.open,30,function(){
+    updateBattleTactics();
+    G.typeWrite(G.batText(),mon.name+": "+mon.open,28,function(){
       if (G.firstBattle === undefined) {
         G.firstBattle = false;
         setTimeout(function(){
-          G.typeWrite(G.batText(), G.playerName+": How can I fight such a monster...", 40, function() {
+          G.typeWrite(G.batText(), G.playerName+": How can I fight such a monster...", 36, function() {
             setTimeout(function(){
-              G.typeWrite(G.batText(), G.playerName+": Oh... the coin I picked up earlier is glowing.", 40, function() {
+              G.typeWrite(G.batText(), G.playerName+": Oh... the 1995 coin I picked up earlier is glowing.", 36, function() {
                 setTimeout(function(){
                   G.typeWrite(G.batText(), "[Press Space to take out the coin]", 20, function() {
                     G.waitingForCoin = true;
                   });
-                }, 800);
+                }, 700);
               });
-            }, 1000);
+            }, 900);
           });
-        }, 1000);
+        }, 900);
       } else {
         initBattleCoin();
-        G.battleActive=true; show(G.batChoices());
+        G.battleActive=true; show(G.batChoices()); show(G.battleTactics()); updateBattleTactics();
       }
     });
     setTimeout(function(){G.fadeOv().classList.remove('active');G.trans=false;},400);
   },500);
 }
+
+function updateBattleTactics(){
+  if (!G.battleTactics()) return;
+  if (G.btnWager()) G.btnWager().classList.toggle('active', G.wagerActive);
+  if (G.saltQty()) G.saltQty().textContent = G.saltCount;
+  if (G.tabakoQty()) G.tabakoQty().textContent = G.tabakoCount;
+  if (G.btnUseSalt()) {
+    G.btnUseSalt().classList.toggle('hidden', G.saltCount <= 0);
+    G.btnUseSalt().classList.toggle('active', G.guaranteedFlip);
+  }
+  if (G.btnUseTabako()) {
+    G.btnUseTabako().classList.toggle('hidden', G.tabakoCount <= 0);
+    G.btnUseTabako().classList.toggle('active', G.calmActive);
+  }
+}
+
+function toggleWager(){
+  if (!G.battleActive || G.trans) return;
+  G.wagerActive = !G.wagerActive;
+  snd('click');
+  updateBattleTactics();
+}
+
+function useBattleSalt(){
+  if (!G.battleActive || G.trans || G.saltCount <= 0 || G.guaranteedFlip) return;
+  G.saltCount--;
+  G.guaranteedFlip = true;
+  snd('correct');
+  G.updateHUD(); G.saveProgress(); updateBattleTactics();
+  G.typeWrite(G.batText(), "You scatter Asin at Bawang! Your next coin call is guaranteed to strike true.", 24);
+}
+
+function useBattleTabako(){
+  if (!G.battleActive || G.trans || G.tabakoCount <= 0 || G.calmActive) return;
+  G.tabakoCount--;
+  G.calmActive = true;
+  snd('shrine');
+  G.updateHUD(); G.saveProgress(); updateBattleTactics();
+  G.typeWrite(G.batText(), "Fragrant Tabako smoke calms the spirit—curses lifted and +3.5s dodge time this turn!", 24);
+}
+
 function fleeBattle(){
   if(G.trans||G.coinFlipping||!G.curMonster)return;
   if(G.curMonster.isBoss){
@@ -484,58 +715,103 @@ function fleeBattle(){
   }
   G.trans=true; snd('wrong');
   var fleeResult = G.takeDmg(1);
-  if(fleeResult === 'charm_saved'){
-    snd('glitch');
-  }
-  hide(G.battleUI()); hideBattleCoin(); hide(G.batChoices()); hide(G.batResult());
+  if(fleeResult === 'charm_saved') snd('glitch');
+  hide(G.battleUI()); hideBattleCoin(); hide(G.batChoices()); hide(G.battleTactics()); hide(G.batResult());
   G.fadeOv().classList.add('active');
   setTimeout(function(){
     G.curScene=G.sceneTown;
-    G.cam.position.set(0,G.EYE,G.cam.position.z); G.yaw=0; G.pitch=0;
-    // Restore town position near the building
     var mid = G.curMonster.id;
     var b=null;for(var i=0;i<G.BLDGS.length;i++){if(G.BLDGS[i].monster===mid||G.BLDGS[i].id===G.nearBldgId){b=G.BLDGS[i];break;}}
-    if(b)G.cam.position.set(b.x,G.EYE,b.z+b.d/2+2);
-    G.state=S.TOWN_WALK; G.nearBldgId=null; G.curMonster=null; G.battleActive=false;
-    toggleWhisper(true);
+    if(b) {
+      var doors = G.sceneTown.userData.bldgDoors;
+      var dp = null;
+      for (var j=0; j<doors.length; j++) if (doors[j].id===b.id) dp = doors[j].pos;
+      if (dp) G.cam.position.set(dp.x, G.EYE, dp.z + (dp.z < b.z ? -1.5 : 1.5));
+      else G.cam.position.set(b.x, G.EYE, b.z + b.d/2 + 2.5);
+    }
+    G.yaw=0; G.pitch=0;
+    G.state=S.TOWN_WALK; G.nearBldgId=null; G.curMonster=null; G.battleActive=false; G.updateHUD();
+    toggleWhisper(true); G.setTownAmbience(true);
     setTimeout(function(){G.fadeOv().classList.remove('active');G.trans=false;},400);
   },600);
 }
+
 function updateMonHP(){
   var h='';for(var i=0;i<G.curMonster.hp;i++)h+='<span class="mh '+(i<G.monsterHP?'alive':'dead')+'">&#9829;</span>';
   G.monHPel().innerHTML=h;
 }
+
 function makeChoice(choice){
   if(!G.battleActive||G.trans)return;
-  G.battleActive=false; hide(G.batChoices()); snd('flip');
+  G.battleActive=false; hide(G.batChoices()); hide(G.battleTactics()); snd('flip');
   G.coinFlipping=true; G.coinVel=0.4+Math.random()*0.2; G.coinAngle=0; G.coinPhase=0;
-  // Store the player's choice and monster info — result is determined when the coin lands
   G.coinChoice=choice;
-  G.coinIsEdge=G.curMonster.isBoss&&G.turnCount>0&&Math.random()<0.15;
+  G.coinIsEdge = (!G.guaranteedFlip) && G.curMonster.isBoss && G.turnCount>0 && Math.random()<0.15;
 }
 
 /* ---- DODGE MINI-GAME ---- */
 function startDodgeGame() {
-  G.dodgeActive = true; G.dodgeTimer = G.isMobile ? 4 : 8;
-  // Numbers 1-5 always, player must click in ascending order
-  var seq = [1, 2, 3, 4, 5];
+  var mon = G.curMonster;
+  var isWager = G.wagerActive;
+  var count = isWager ? 6 : 5;
+  var baseTime = G.isMobile ? 4.5 : 8.0;
+  if (mon && mon.curse === 'drain' && !G.calmActive) baseTime -= 1.0;
+  if (G.calmActive) baseTime += 3.5;
+
+  G.dodgeActive = true;
+  G.dodgeMaxTimer = Math.max(3.2, baseTime);
+  G.dodgeTimer = G.dodgeMaxTimer;
+
+  var seq = [];
+  for (var n = 1; n <= count; n++) seq.push(n);
   G.dodgeTarget = [].concat(seq);
   var scramble = [].concat(seq);
-  // Fisher-Yates shuffle
+
   for (var si = scramble.length - 1; si > 0; si--) {
     var sj = Math.floor(Math.random() * (si + 1));
     var tmp = scramble[si]; scramble[si] = scramble[sj]; scramble[sj] = tmp;
   }
+
+  // Tiyanak / Phase-2 Diwata Decoy Skull tile
+  var hasDecoy = !G.calmActive && mon && (mon.curse === 'decoy' || (mon.isBoss && G.bossPhase2));
+  if (hasDecoy) {
+    var dIdx = Math.floor(Math.random() * (scramble.length + 1));
+    scramble.splice(dIdx, 0, '☠');
+  }
   G.dodgeSequence = scramble;
 
+  var h2 = document.getElementById('dodge-heading');
+  if (h2) h2.textContent = 'DODGE: CLICK 1 → ' + count + ' IN ORDER!' + (hasDecoy ? ' (AVOID ☠!)' : '');
+
+  var useSmoke = !G.calmActive && mon && (mon.curse === 'smoke' || (mon.isBoss && G.bossPhase2));
+  var useJitter = !G.calmActive && mon && (mon.curse === 'scramble' || (mon.isBoss && G.bossPhase2));
+
   var container = G.dodgeTiles(); container.innerHTML = '';
+  var tileMap = {};
   scramble.forEach(function(c){
     var tile = document.createElement('div');
-    tile.className = 'dodge-tile'; tile.textContent = c;
+    tile.className = 'dodge-tile';
+    if (c === '☠') {
+      tile.classList.add('decoy');
+      tile.textContent = '☠';
+    } else {
+      tile.textContent = c;
+      tileMap[c] = tile;
+      if (useSmoke && c > 2) tile.classList.add('smoke-veil');
+      if (useJitter) tile.classList.add('jitter');
+    }
+
     tile.onclick = function() {
       if(!G.dodgeActive) return;
       if(c === G.dodgeTarget[0]) {
-        G.dodgeTarget.shift(); tile.classList.add('correct'); snd('click');
+        G.dodgeTarget.shift(); tile.classList.add('correct'); tile.classList.remove('smoke-veil'); snd('click');
+        // Unveil next number in Kapre smoke
+        if (useSmoke && G.dodgeTarget.length > 0) {
+          var nextUp = tileMap[G.dodgeTarget[0] + 1];
+          if (nextUp) nextUp.classList.remove('smoke-veil');
+          var curTile = tileMap[G.dodgeTarget[0]];
+          if (curTile) curTile.classList.remove('smoke-veil');
+        }
         if(G.dodgeTarget.length === 0) dodgeSuccess();
       } else {
         tile.classList.add('wrong'); snd('wrong'); dodgeFail();
@@ -546,61 +822,87 @@ function startDodgeGame() {
   G.dodgeTimerBar().style.width = '100%';
   show(G.dodgeUI());
 }
+
 function dodgeSuccess() {
   G.dodgeActive = false; hide(G.dodgeUI()); snd('correct');
-  G.typeWrite(G.batText(), G.playerName+": Dodged! The beast misses.", 30, function(){
-    G.battleActive=true; show(G.batChoices());
+  G.wagerActive = false; G.calmActive = false;
+  G.typeWrite(G.batText(), G.playerName+": Dodged! The beast misses.", 28, function(){
+    G.battleActive=true; show(G.batChoices()); show(G.battleTactics()); updateBattleTactics();
   });
 }
+
 function dodgeFail() {
   if(!G.dodgeActive) return;
   G.dodgeActive = false; hide(G.dodgeUI()); snd('player_hit');
-  var mon = G.curMonster; var result=G.takeDmg(1);
+  var mon = G.curMonster;
+
+  // Trigger sudden monster lunge jumpscare!
+  if (G.horror && mon) {
+    G.horror.triggerJumpscare({ img: mon.img, type: 'lunge', duration: 540, skipAnticipation: true, force: true });
+  }
+
+  // Manananggal life-drain heal on failed dodge
+  if (mon && mon.curse === 'drain' && !G.calmActive && G.monsterHP < mon.hp) {
+    G.monsterHP = Math.min(mon.hp, G.monsterHP + 1);
+    updateMonHP();
+  }
+
+  var dmgTaken = G.wagerActive ? 2 : 1;
+  G.wagerActive = false; G.calmActive = false;
+  var result = G.takeDmg(dmgTaken);
+
   if(result === 'charm_saved'){
     snd('glitch');
-    G.typeWrite(G.batText(), "The charm glows and shatters! It saved you... make sure you never miss a dodge again.", 30, function(){
-      G.battleActive=true; show(G.batChoices());
+    G.typeWrite(G.batText(), "Your Anting-Anting shatters in golden sparks! It saved your life (+2 HP).", 28, function(){
+      G.battleActive=true; show(G.batChoices()); show(G.battleTactics()); updateBattleTactics();
     });
     return;
   }
   if(result === true){playerDeath();return;}
-  G.typeWrite(G.batText(), mon.name+": "+mon.taunt[Math.min(G.turnCount-1,mon.taunt.length-1)], 30, function(){
-    G.battleActive=true; show(G.batChoices());
+  G.typeWrite(G.batText(), mon.name+": "+mon.taunt[Math.min(G.turnCount-1,mon.taunt.length-1)], 28, function(){
+    G.battleActive=true; show(G.batChoices()); show(G.battleTactics()); updateBattleTactics();
   });
 }
+
 function winBattle(){
   var mid = G.curMonster ? G.curMonster.id : null;
+  var pilakGain = G.wagerActive ? 3 : 2;
+  G.pilak += pilakGain;
+  G.wagerActive = false; G.guaranteedFlip = false; G.calmActive = false;
   G.collectKey(mid);
-  hide(G.battleUI()); hideBattleCoin(); G.trans=true;
+  hide(G.battleUI()); hideBattleCoin(); hide(G.battleTactics()); G.trans=true;
   G.fadeOv().classList.add('active');
   setTimeout(function(){
-    if (mid === 'tikbalang' && !G.hasMap) {
-      G.hasMap = true; G.updateHUD();
-      show(G.mapAcquiredUI());
-      setTimeout(function(){G.fadeOv().classList.remove('active');G.trans=false;},400);
-    } else {
-      finishWinBattleReturn(mid);
-    }
+    syncWorldStateVisuals();
+    finishWinBattleReturn(mid);
   },600);
 }
+
 function finishWinBattleReturn(mid) {
   G.curScene=G.sceneTown; G.curMonster=null;
-  G.cam.position.set(0,G.EYE,G.cam.position.z); G.yaw=0; G.pitch=0;
-  var b=null;for(var i=0;i<G.BLDGS.length;i++){if(G.BLDGS[i].monster===mid||G.BLDGS[i].id===G.nearBldgId){b=G.BLDGS[i];break;}}
-  if(b)G.cam.position.set(b.x,G.EYE,b.z+b.d/2+2);
-  else G.cam.position.set(0,G.EYE,0);
-  G.state=S.TOWN_WALK; G.nearBldgId=null;
-  toggleWhisper(true);
+  var doors = G.sceneTown.userData.bldgDoors;
+  var doorEntry = null;
+  for (var i = 0; i < doors.length; i++) if (doors[i].id === mid || doors[i].id === G.nearBldgId) { doorEntry = doors[i]; break; }
+  if (doorEntry) {
+    G.cam.position.set(doorEntry.pos.x, G.EYE, doorEntry.pos.z + (doorEntry.data.z < 0 && doorEntry.data.x === 0 ? 2 : 0));
+  } else {
+    G.cam.position.set(0, G.EYE, -22);
+  }
+  G.yaw=0; G.pitch=0;
+  G.state=S.TOWN_WALK; G.nearBldgId=null; G.updateHUD();
+  toggleWhisper(true); G.setTownAmbience(true);
   if(G.monstersDefeated.indexOf('diwata')>=0){
-    G.curScene=G.sceneEnd; G.cam.position.set(0,G.EYE,2); toggleWhisper(false); startEnding();
+    G.curScene=G.sceneEnd; G.cam.position.set(0,G.EYE,2.2); toggleWhisper(false); G.setTownAmbience(false); startEnding();
   }
   setTimeout(function(){G.fadeOv().classList.remove('active');G.trans=false;},400);
 }
+
 function closeInstinctUI() {
   hide(document.getElementById('coin-instinct-ui'));
   snd('click');
-  G.battleActive = true; show(G.batChoices());
+  G.battleActive = true; show(G.batChoices()); show(G.battleTactics()); updateBattleTactics();
 }
+
 function closeMapAcquired() {
   if(G.trans)return; G.trans=true; snd('click');
   G.fadeOv().classList.add('active');
@@ -609,104 +911,278 @@ function closeMapAcquired() {
     finishWinBattleReturn('tikbalang');
   },500);
 }
+
 function playerDeath(){
-  G.battleActive=false; hide(G.battleUI()); hideBattleCoin(); hide(G.batChoices()); hide(G.dodgeUI());
+  G.battleActive=false; hide(G.battleUI()); hideBattleCoin(); hide(G.batChoices()); hide(G.battleTactics()); hide(G.dodgeUI());
   G.dodgeActive = false;
   G.deathScreen().classList.remove('hidden');
   setTimeout(function(){G.deathScreen().classList.add('visible');},50);
   setTimeout(function(){
     G.resetForDeath(); G.updateHUD();
-    // Return to bedroom and replay awakening
-    G.curScene=G.sceneBed;
-    G.state=S.ANIM; G.curMonster=null; G.nearBldgId=null;
-    toggleWhisper(false);
+    G.curScene=G.sceneTown; G.cam.position.set(0, G.EYE, 12); G.yaw=0; G.pitch=0;
+    G.state=S.TOWN_WALK; G.curMonster=null; G.nearBldgId=null;
+    toggleWhisper(true); G.setTownAmbience(true);
     G.deathScreen().classList.remove('visible');
     setTimeout(function(){
       G.deathScreen().classList.add('hidden');
-      startAwakening();
     },800);
-  },3500);
+  },3000);
 }
 
-/* ---- STORE ---- */
+/* ---- REVISITABLE ALING NENA'S SARI-SARI STORE ---- */
 function openStore(){
   G.trans=true; snd('click'); snd('enter_store'); G.fadeOv().classList.add('active');
-  toggleWhisper(false);
+  toggleWhisper(false); G.setTownAmbience(false);
   setTimeout(function(){
     G.curScene=G.sceneStore; G.cam.position.set(0,G.EYE,2); G.yaw=0; G.pitch=0;
-    G.state=S.STORE; hide(G.pBldg()); show(G.storeUI()); show(G.storePortrait());
-    G.typeWrite(G.storeText(),"Anak, you look tired. Let me help you before you go back out there.",30,function(){
+    G.state=S.STORE; hide(G.pBldg()); show(G.storeUI()); show(G.storePortrait()); G.updateHUD();
+    refreshStoreButtons();
+    G.typeWrite(G.storeText(),"Anak, you made it back under my light. Need healing, blessed salt, or tabako? (" + G.pilak + " Pilak on hand)",26,function(){
       show(G.storeMenu());
     });
     setTimeout(function(){G.fadeOv().classList.remove('active');G.trans=false;},400);
   },500);
 }
+
+function refreshStoreButtons(){
+  if (G.btnHeal()) {
+    G.btnHeal().innerHTML = '&#128167; Tubig Pampagaling <span class="cost">(+4 HP &mdash; ' + (!G.freeHealUsed ? 'FREE first time' : '2 Pilak') + ')</span>';
+  }
+}
+
 function storeHeal(){
-  if(G.playerHP>=G.maxHP){G.typeWrite(G.storeText(),"You're already at full health, anak.",30);return;}
-  G.heal(4); snd('correct'); hide(G.storeMenu());
-  G.typeWrite(G.storeText(),"Here, drink this. It will restore your strength.",30,function(){show(G.storeMenu());});
+  if(G.playerHP>=G.maxHP){G.typeWrite(G.storeText(),"You're already at full health, anak.",26);return;}
+  if(!G.freeHealUsed){
+    G.freeHealUsed = true;
+    G.heal(4); snd('correct'); G.saveProgress(); refreshStoreButtons();
+    G.typeWrite(G.storeText(),"Drink this clean spring water, anak. My treat for the first cup.",26);
+  } else if(G.pilak >= 2){
+    G.pilak -= 2; G.heal(4); snd('correct'); G.updateHUD(); G.saveProgress();
+    G.typeWrite(G.storeText(),"That restores your strength. Be careful out there in the mist.",26);
+  } else {
+    snd('wrong');
+    G.typeWrite(G.storeText(),"You need 2 Pilak for another bottle, anak. Check shrines or lore pages along the road.",26);
+  }
 }
+
+function storeBuySalt(){
+  if(G.pilak < 2){ snd('wrong'); G.typeWrite(G.storeText(),"You need 2 Pilak for Asin at Bawang, anak.",26); return; }
+  G.pilak -= 2; G.saltCount += 1; snd('correct'); G.updateHUD(); G.saveProgress();
+  G.typeWrite(G.storeText(),"Blessed Salt & Garlic! Use [3] in battle so your next coin flip never fails.",26);
+}
+
+function storeBuyTabako(){
+  if(G.pilak < 2){ snd('wrong'); G.typeWrite(G.storeText(),"You need 2 Pilak for rolled Tabako, anak.",26); return; }
+  G.pilak -= 2; G.tabakoCount += 1; snd('correct'); G.updateHUD(); G.saveProgress();
+  G.typeWrite(G.storeText(),"Keep this Tabako dry. Burn it with [4] in battle to lift monster curses and gain +3.5s dodge time!",26);
+}
+
 function storeBuyCharm(){
-  if(G.hasCharm){G.typeWrite(G.storeText(),"You already have the charm, anak.",30);return;}
-  if(G.playerHP<=2){G.typeWrite(G.storeText(),"You're too weak. I can't take your health, anak.",30);return;}
-  G.takeDmg(2); G.hasCharm=true; G.updateHUD(); snd('glitch'); hide(G.storeMenu());
-  G.typeWrite(G.storeText(),"This charm will save you once. Use it wisely.",30,function(){show(G.storeMenu());});
+  if(G.hasCharm){G.typeWrite(G.storeText(),"You already carry an Anting-Anting, anak.",26);return;}
+  if(G.pilak >= 3){
+    G.pilak -= 3; G.hasCharm=true; G.updateHUD(); snd('shrine'); G.saveProgress();
+    G.typeWrite(G.storeText(),"Keep this Anting-Anting close. It will shatter to save you from death once.",26);
+  } else if(G.playerHP > 2){
+    G.takeDmg(2); G.hasCharm=true; G.updateHUD(); snd('glitch'); G.saveProgress();
+    G.typeWrite(G.storeText(),"No pilak? Then it drinks two drops of your vitality instead... Use it wisely, anak.",26);
+  } else {
+    snd('wrong');
+    G.typeWrite(G.storeText(),"You're too weak and lack 3 Pilak—I can't bind this charm to you yet.",26);
+  }
 }
+
+var storeLines = [
+  "In October 1995, the elders knelt to the Diwata ng Dilim during the eclipse. Only this sari-sari stall remained outside her grasp.",
+  "If the fog swallows your path, press [F] to raise your Gasera—its flame reveals the trail and scatters lurking shadows.",
+  "Save Asin at Bawang for the Manananggal at Lumang Kapilya, or save Tabako for old Kanor under the Balete tree.",
+  "Search for all seven Talaarawan pages around the barangay. They remember what you forgot before waking up tonight."
+];
+function storeAskLore(){
+  snd('click');
+  var line = storeLines[storeAskIdx % storeLines.length];
+  storeAskIdx++;
+  G.typeWrite(G.storeText(), line, 24);
+}
+
 function leaveStore(){
-  G.storeUsed=true; hide(G.storeUI()); hide(G.storePortrait()); hide(G.storeMenu()); G.trans=true;
+  hide(G.storeUI()); hide(G.storePortrait()); hide(G.storeMenu()); G.trans=true;
   G.fadeOv().classList.add('active');
   setTimeout(function(){
     G.curScene=G.sceneTown;
-    var b=null;for(var si=0;si<G.BLDGS.length;si++){if(G.BLDGS[si].id==='sarisari'){b=G.BLDGS[si];break;}} if(!b)b=G.BLDGS[2]; G.cam.position.set(b.x,G.EYE,b.z+b.d/2+2); G.yaw=0; G.pitch=0;
-    G.state=S.TOWN_WALK; G.nearBldgId=null;
-    toggleWhisper(true);
+    var b=null;for(var si=0;si<G.BLDGS.length;si++){if(G.BLDGS[si].id==='sarisari'){b=G.BLDGS[si];break;}}
+    if(b) G.cam.position.set(b.x - b.d/2 - 2.6, G.EYE, b.z);
+    G.yaw=Math.PI/2; G.pitch=0;
+    G.state=S.TOWN_WALK; G.nearBldgId=null; G.updateHUD();
+    toggleWhisper(true); G.setTownAmbience(true);
     setTimeout(function(){G.fadeOv().classList.remove('active');G.trans=false;},400);
   },500);
 }
 
-/* ---- ENDING ---- */
+/* ---- DUAL ENDING SEQUENCE ---- */
 function startEnding(){
-  G.state=S.ENDING; show(G.endUI());
+  G.state=S.ENDING; show(G.endUI()); G.updateHUD();
+  if (G.endingChoiceUI()) hide(G.endingChoiceUI());
   var cl=G.sceneEnd.userData.chestLight;
   var t=0;
-  var ramp=setInterval(function(){t+=0.02;if(cl)cl.intensity=t*3;if(t>=1){clearInterval(ramp);
-    G.typeWrite(G.endTyped(),"The chest opens. A blinding light erupts. The darkness recedes. Tao-Gila is free. And somewhere, faintly, you hear the sound of a coin landing... heads.",40,function(){
+  var ramp=setInterval(function(){t+=0.025;if(cl)cl.intensity=t*3.2;if(t>=1){clearInterval(ramp);
+    G.typeWrite(G.endTyped(),"The iron lock snaps open. Inside the chest lies the ledger of October 31, 1995—bearing your own signature beside the Diwata's seal.",34,function(){
       setTimeout(function(){
-        G.fadeOv().className='active white';
-        setTimeout(function(){
-          G.endTyped().textContent='';
-          if(G.credits)G.credits().classList.remove('hidden');
-          G.fadeOv().className='';
-        },2000);
-      },2000);
+        G.state = S.ENDING_CHOICE;
+        G.endTyped().textContent = '';
+        show(G.endingChoiceUI());
+      }, 1200);
     });
   }},50);
 }
 
-/* ---- UPDATES ---- */
+function chooseEnding(which){
+  if (G.state !== S.ENDING_CHOICE) return;
+  G.state = S.ENDING;
+  hide(G.endingChoiceUI());
+  G.clearProgress();
+
+  var tagEl = document.getElementById('credits-ending-tag');
+  if (which === 'shatter') {
+    snd('correct'); snd('shrine');
+    var deep = G.loreFound.length >= 4;
+    var msg = deep
+      ? "You slam the 1995 Piso coin against the stone chest. It shatters in blinding gold. Around the barangay, Mang Teban, old Kanor, and every lost soul dissolve into dawn mist—finally free. Tao-Gila wakes to sunrise."
+      : "You shatter the Barya ng Tadhana upon the altar. Blinding light swallows the Stick Mansion. The eclipse breaks above Tao-Gila, and for the first time since 1995, morning wind blows across the empty road.";
+    if (tagEl) tagEl.textContent = "Ending I: Dawn Over Tao-Gila (" + G.loreFound.length + "/7 Pages)";
+    G.typeWrite(G.endTyped(), msg, 34, function(){
+      setTimeout(function(){
+        G.fadeOv().className='active white';
+        setTimeout(function(){
+          G.endTyped().textContent='';
+          if(G.credits()) G.credits().classList.remove('hidden');
+          G.fadeOv().className='';
+        },1800);
+      },1800);
+    });
+  } else {
+    snd('glitch');
+    if (G.horror) G.horror.triggerJumpscare({ img:'assets/monsters/diwata.png', type:'peek', duration:500, skipAnticipation:true, force:true });
+    var darkMsg = "You slip the warm 1995 coin into your pocket and step out into the fog alone. Behind you, the chest slams shut. Reaching the highway, you check your phone—and hear a faint coin spinning inside your own reflection.";
+    if (tagEl) tagEl.textContent = "Ending II: The Debt Remains (" + G.loreFound.length + "/7 Pages)";
+    G.typeWrite(G.endTyped(), darkMsg, 34, function(){
+      setTimeout(function(){
+        G.fadeOv().className='active';
+        setTimeout(function(){
+          G.endTyped().textContent='';
+          if(G.credits()) G.credits().classList.remove('hidden');
+          G.fadeOv().className='';
+        },1600);
+      },1800);
+    });
+  }
+}
+
+/* ---- SCENE UPDATES & DYNAMIC LIGHT POOL ---- */
 function updateBedroom(){
   if(G.curScene!==G.sceneBed)return;
   var t=Date.now()*0.01,ud=G.sceneBed.userData;
-  if(ud.lampLight)ud.lampLight.intensity=0.4+Math.sin(t)*0.1+Math.sin(t*2.3)*0.08;
-  if(ud.candleLight)ud.candleLight.intensity=0.25+Math.sin(t*1.5+1)*0.08;
-  if(ud.coinGlow)ud.coinGlow.intensity=0.4+Math.sin(t*0.5)*0.2;
+  var dim = G.horror ? G.horror.getDimMultiplier() : 1.0;
+  if(ud.lampLight)ud.lampLight.intensity=(0.72+Math.sin(t)*0.12+Math.sin(t*2.3)*0.08)*dim;
+  if(ud.candleLight)ud.candleLight.intensity=(0.4+Math.sin(t*1.5+1)*0.1)*dim;
+  if(ud.coinGlow)ud.coinGlow.intensity=(0.6+Math.sin(t*0.5)*0.2)*dim;
+  if(ud.dustMotes){
+    var p=ud.dustMotes.geometry.attributes.position.array;
+    for(var i=0;i<p.length;i+=3){p[i+1]+=Math.sin(t*0.05+i)*0.0012;}
+    ud.dustMotes.geometry.attributes.position.needsUpdate=true;
+  }
 }
-function updateTown(){
+
+function updateTown(dt){
   if(G.curScene!==G.sceneTown)return;
-  var t=Date.now()*0.01,ud=G.sceneTown.userData;
-  if(ud.playerLight) {
-    ud.playerLight.position.copy(G.cam.position);
-    ud.playerLight.position.y += Math.sin(t*0.5)*0.03; // slight flicker
+  var t=Date.now()*0.01, ud=G.sceneTown.userData;
+  var dim = G.horror ? G.horror.getDimMultiplier() : 1.0;
+
+  // Gasera Boost / Cooldown timers
+  if (G.lanternBoost > 0) {
+    G.lanternBoost = Math.max(0, G.lanternBoost - dt);
+    if (G.lanternBoost <= 0 && G.hudGasera()) G.hudGasera().classList.remove('flaring');
   }
-  if(ud.lamps)for(var i=0;i<ud.lamps.length;i++)ud.lamps[i].intensity=0.5+Math.sin(t+i)*0.12;
+  if (G.lanternCooldown > 0) {
+    G.lanternCooldown = Math.max(0, G.lanternCooldown - dt);
+    if (G.hudGasera()) G.hudGasera().classList.toggle('cooldown', G.lanternCooldown > 0 && G.lanternBoost <= 0);
+  }
+
+  // Sync Held 3D Gasera Rig to Camera
+  if (ud.lanternRig) {
+    ud.lanternRig.position.copy(G.cam.position);
+    ud.lanternRig.quaternion.copy(G.cam.quaternion);
+
+    var flare = G.lanternBoost > 0 ? 1 : 0;
+    if (ud.lanternHand) {
+      var tx = flare ? 0.18 : 0.32;
+      var ty = (flare ? -0.14 : -0.28) + (G.walking ? Math.sin(G.bobT)*0.015 : Math.sin(t*0.2)*0.006);
+      var tz = flare ? -0.42 : -0.48;
+      ud.lanternHand.position.x += (tx - ud.lanternHand.position.x)*0.14;
+      ud.lanternHand.position.y += (ty - ud.lanternHand.position.y)*0.14;
+      ud.lanternHand.position.z += (tz - ud.lanternHand.position.z)*0.14;
+    }
+    var flick = 1 + Math.sin(t*0.8)*0.06 + Math.sin(t*2.1)*0.04;
+    if (ud.lanternPoint) {
+      var basePt = G.isMobile ? 1.95 : 1.5;
+      ud.lanternPoint.intensity = (flare ? basePt*1.65 : basePt) * flick * dim;
+      ud.lanternPoint.distance = flare ? 28 : 20;
+    }
+    if (ud.lanternSpot) {
+      var baseSp = G.isMobile ? 2.7 : 2.1;
+      ud.lanternSpot.intensity = (flare ? baseSp*1.7 : baseSp) * flick * dim;
+      ud.lanternSpot.distance = flare ? 48 : 34;
+    }
+    if (ud.lanternHalo) {
+      ud.lanternHalo.material.opacity = (flare ? 0.85 : 0.55) * dim;
+    }
+  }
+
+  // Dynamic 6-PointLight Pool: snap to 6 nearest streetlamps/landmarks/shrines
+  if (ud.lightPool && ud.lightAnchors) {
+    var px = G.cam.position.x, pz = G.cam.position.z;
+    var anchors = ud.lightAnchors;
+    var ranked = [];
+    for (var i = 0; i < anchors.length; i++) {
+      var a = anchors[i];
+      if (a.kind === 'shrine' && G.shrinesUsed.indexOf(a.id) >= 0) continue;
+      var dx = a.x - px, dz = a.z - pz;
+      var d2 = dx*dx + dz*dz;
+      if (d2 < 2400) ranked.push({a:a, d2:d2});
+    }
+    ranked.sort(function(u, v){ return u.d2 - v.d2; });
+    for (var p = 0; p < ud.lightPool.length; p++) {
+      var lt = ud.lightPool[p];
+      if (p < ranked.length) {
+        var r = ranked[p].a;
+        lt.position.set(r.x, r.y, r.z);
+        lt.color.setHex(r.color);
+        lt.distance = r.distance;
+        lt.intensity = r.intensity * (0.88 + Math.sin(t*0.6 + r.seed)*0.12) * dim;
+      } else {
+        lt.intensity = 0;
+      }
+    }
+  }
+
+  // Swaying bamboo, creaking swing, fireflies
+  if (ud.bamboos) {
+    for (var bi = 0; bi < ud.bamboos.length; bi++) {
+      var bm = ud.bamboos[bi];
+      bm.rotation.z = bm.userData.baseRotZ + Math.sin(t*0.25 + bm.userData.seed)*0.035;
+    }
+  }
+  if (ud.swingPivot) {
+    ud.swingPivot.rotation.x = Math.sin(t*0.22) * 0.14;
+  }
   if(ud.embers){
-    var p=ud.embers.geometry.attributes.position.array;
-    for(var i=0;i<p.length;i+=3){p[i]+=Math.sin(t*0.1+i)*0.003;p[i+1]+=0.003;if(p[i+1]>4)p[i+1]=0.5;p[i+2]+=Math.cos(t*0.1+i)*0.002;}
+    var ep=ud.embers.geometry.attributes.position.array;
+    for(var i=0;i<ep.length;i+=3){ep[i]+=Math.sin(t*0.1+i)*0.004;ep[i+1]+=Math.cos(t*0.08+i)*0.003;if(ep[i+1]>4.2)ep[i+1]=0.6;}
     ud.embers.geometry.attributes.position.needsUpdate=true;
-    ud.embers.material.opacity=0.4+Math.sin(t*0.5)*0.2;
+    ud.embers.material.opacity=0.45+Math.sin(t*0.4)*0.2;
   }
 }
-var lastCoinFace = 0; // 0 = heads, Math.PI = tails
+
+var lastCoinFace = 0;
 var coinLanding = false, coinLandTarget = 0, coinLandStart = 0, coinLandT = 0;
 function updateBattle(){
   if(!batCoinGroup)return;
@@ -717,39 +1193,36 @@ function updateBattle(){
     cg.position.y=1.0+Math.sin(G.coinPhase*3)*0.4*(1-G.coinPhase*0.3);
     if(G.coinVel<0.02){
       G.coinFlipping=false;
-      // Determine result based on natural landing position
       var rawAngle = G.coinAngle % (Math.PI*2);
       if(rawAngle < 0) rawAngle += Math.PI*2;
-      
+
       var isEdge = G.coinIsEdge;
       var actual, correct;
-      
+
       if(isEdge) {
         coinLandTarget = Math.PI/2;
         actual = 'edge';
         correct = false;
         G.coinResult = 'edge';
+      } else if(G.guaranteedFlip) {
+        actual = G.coinChoice;
+        coinLandTarget = (actual === 'heads') ? 0 : Math.PI;
+        correct = true;
+        G.coinResult = 'correct';
+        G.guaranteedFlip = false;
       } else {
         if(rawAngle < Math.PI/2 || rawAngle > Math.PI*3/2) {
-          coinLandTarget = 0;
-          actual = 'heads';
+          coinLandTarget = 0; actual = 'heads';
         } else {
-          coinLandTarget = Math.PI;
-          actual = 'tails';
+          coinLandTarget = Math.PI; actual = 'tails';
         }
         correct = (G.coinChoice === actual);
         G.coinResult = correct ? 'correct' : 'wrong';
       }
-      
-      // Remember last face for idle
+
       if(!isEdge) lastCoinFace = coinLandTarget;
-      
-      // Start smooth landing interpolation
-      coinLanding = true;
-      coinLandStart = G.coinAngle;
-      coinLandT = 0;
-      
-      // Set up the callback with the now-determined result
+      coinLanding = true; coinLandStart = G.coinAngle; coinLandT = 0;
+
       var mon = G.curMonster;
       G.coinCB = function(){
         G.batResult().textContent = isEdge ? 'EDGE!' : correct ? 'HIT!' : 'MISS!';
@@ -761,60 +1234,64 @@ function updateBattle(){
           hide(G.batResult()); G.monImg().classList.remove('hit');
           G.turnCount++;
           if(correct){
-            G.monsterHP--; updateMonHP(); snd('hit_' + mon.id);
+            var dmgDealt = G.wagerActive ? 2 : 1;
+            G.monsterHP = Math.max(0, G.monsterHP - dmgDealt);
+            updateMonHP(); snd('hit_' + mon.id);
             if(G.monsterHP<=0){
-              G.typeWrite(G.batText(), mon.name+": "+mon.death, 30, function(){
-                setTimeout(function(){ winBattle(); }, 1500);
+              G.typeWrite(G.batText(), mon.name+": "+mon.death, 28, function(){
+                setTimeout(function(){ winBattle(); }, 1300);
               });
             } else {
-              G.typeWrite(G.batText(), mon.name+": "+mon.dmg[Math.min(G.turnCount-1,mon.dmg.length-1)], 30, function(){
-                G.battleActive=true; show(G.batChoices());
-              });
+              G.wagerActive = false; G.calmActive = false;
+              if (mon.isBoss && G.monsterHP <= 3 && !G.bossPhase2) {
+                G.bossPhase2 = true;
+                if (G.horror) G.horror.triggerJumpscare({ img:mon.img, type:'peek', duration:450, skipAnticipation:true, force:true });
+                if (G.monsterCurseBanner()) G.monsterCurseBanner().textContent = "PHASE 2 — BLOOD ECLIPSE: All Curses Unleashed!";
+                G.typeWrite(G.batText(), mon.name+": "+mon.phase2, 26, function(){
+                  G.battleActive=true; show(G.batChoices()); show(G.battleTactics()); updateBattleTactics();
+                });
+              } else {
+                G.typeWrite(G.batText(), mon.name+": "+mon.dmg[Math.min(G.turnCount-1,mon.dmg.length-1)], 28, function(){
+                  G.battleActive=true; show(G.batChoices()); show(G.battleTactics()); updateBattleTactics();
+                });
+              }
             }
           } else if(isEdge){
-            G.typeWrite(G.batText(), mon.name+": "+(mon.edge||"The coin spins on its edge!"), 30, function(){
-              G.battleActive=true; show(G.batChoices());
+            G.wagerActive = false; G.calmActive = false;
+            G.typeWrite(G.batText(), mon.name+": "+(mon.edge||"The coin spins on its edge!"), 28, function(){
+              G.battleActive=true; show(G.batChoices()); show(G.battleTactics()); updateBattleTactics();
             });
           } else {
             startDodgeGame();
           }
-        }, 1200);
+        }, 1100);
       };
     }
   } else if(coinLanding){
-    // Smooth lerp to the flat target angle
     coinLandT += 0.04;
     if(coinLandT >= 1) coinLandT = 1;
-    // easeOutCubic
     var ease = 1 - Math.pow(1 - coinLandT, 3);
-    // Normalize start angle to closest revolution of target
-    var diff = coinLandTarget - coinLandStart;
-    // Take shortest angular path (within one full rotation forward)
     var fullRots = Math.floor(coinLandStart / (Math.PI*2));
     var snapTarget = fullRots * Math.PI*2 + coinLandTarget;
-    // Ensure we go forward to the target, not backward
     if(snapTarget < coinLandStart) snapTarget += Math.PI*2;
-    
+
     cg.rotation.x = coinLandStart + (snapTarget - coinLandStart) * ease;
     cg.rotation.y = 0; cg.rotation.z = 0;
-    // Ease position down
     cg.position.y = cg.position.y * (1 - ease);
-    
+
     if(coinLandT >= 1){
       coinLanding = false;
       cg.rotation.x = coinLandTarget;
       cg.position.y = 0;
-      coinHoldTime = 1.5;
+      coinHoldTime = 1.3;
     }
   } else if(coinHoldTime>0){
-    // Coin is frozen showing result — count down
     coinHoldTime-=0.016;
     if(coinHoldTime<=0){
       coinHoldTime=0;
       if(G.coinCB){var cb=G.coinCB;G.coinCB=null;cb();}
     }
   } else {
-    // Keep coin showing last result face — bob vertically
     cg.rotation.set(lastCoinFace, 0, 0);
     batCoinMesh.rotation.x = Math.PI/2;
     cg.position.y=Math.sin(Date.now()*0.002)*0.1;
@@ -827,19 +1304,18 @@ function bind(){
   window.addEventListener('keydown',function(e){
     G.keys[e.key]=true; G.unlockAudio();
     if(e.key==='x'||e.key==='X'){
-      // Global: map acquired dismiss (works in any state)
+      if(G.state===S.LORE){closeLoreModal();return;}
       var ma=document.getElementById('map-acquired-ui');
       if(ma&&!ma.classList.contains('hidden')){closeMapAcquired();return;}
-      // Global: instinct note dismiss
       var inst=document.getElementById('coin-instinct-ui');
       if(inst&&!inst.classList.contains('hidden')){closeInstinctUI();return;}
-      // Bedroom: table inspect
       if(G.state===S.BED_NEAR_T&&!G.trans)startDown();
-      // Bedroom: door enter
       else if(G.state===S.BED_NEAR_D&&!G.trans)enterTown();
-      // Town: building enter
-      else if(G.state===S.TOWN_NEAR&&!G.trans)enterBuilding();
-      // Table: move paper aside (when dismiss button is visible)
+      else if(G.state===S.TOWN_NEAR&&!G.trans){
+        if(G.nearLoreId) openLorePage(G.nearLoreId);
+        else if(G.nearShrineId) useShrine(G.nearShrineId);
+        else enterBuilding();
+      }
       else if(G.state===S.TABLE&&!G.trans){
         var nd=G.noteDismiss();
         if(nd&&!nd.classList.contains('hidden')){movePaperAside();return;}
@@ -850,30 +1326,46 @@ function bind(){
       }
     }
     if((e.key==='m'||e.key==='M') && G.hasMap && (G.state===S.TOWN_WALK||G.state===S.TOWN_NEAR)){
-      var m = G.mapUI(); 
+      var m = G.mapUI();
       if(m) {
         m.classList.toggle('hidden');
         if (!m.classList.contains('hidden')) drawMap();
       }
+    }
+    if((e.key==='j'||e.key==='J') && G.hasCoin){
+      if(G.state===S.LORE) closeLoreModal();
+      else openLoreJournal();
+    }
+    if((e.key==='f'||e.key==='F') && G.hasLantern){
+      toggleGaseraFlare();
     }
     if(e.code==='Space' && G.waitingForCoin){
       G.waitingForCoin = false;
       snd('click');
       initBattleCoin();
       G.batText().innerHTML = '';
-      // Show instinct note instead of immediately activating battle
       show(document.getElementById('coin-instinct-ui'));
     }
     if(e.key==='Escape'){
-      if(G.mapUI() && !G.mapUI().classList.contains('hidden')) { G.mapUI().classList.add('hidden'); }
-      else if(G.state===S.TABLE&&!G.trans)standUp();
-      else if(G.state===S.BATTLE&&!G.trans)fleeBattle();
+      if(G.state===S.LORE) { closeLoreModal(); }
+      else if(G.mapUI() && !G.mapUI().classList.contains('hidden')) { G.mapUI().classList.add('hidden'); }
+      else if(G.state===S.TABLE&&!G.trans) standUp();
+      else if(G.state===S.BATTLE&&!G.trans) fleeBattle();
     }
-    if(e.key==='1'&&G.state===S.BATTLE&&G.battleActive)makeChoice('heads');
-    if(e.key==='2'&&G.state===S.BATTLE&&G.battleActive)makeChoice('tails');
+    if(G.state===S.BATTLE&&G.battleActive){
+      if(e.key==='1') makeChoice('heads');
+      if(e.key==='2') makeChoice('tails');
+      if(e.key==='w'||e.key==='W') toggleWager();
+      if(e.key==='3') useBattleSalt();
+      if(e.key==='4') useBattleTabako();
+    }
+    if(G.state===S.ENDING_CHOICE){
+      if(e.key==='1') chooseEnding('shatter');
+      if(e.key==='2') chooseEnding('pocket');
+    }
   });
   window.addEventListener('keyup',function(e){G.keys[e.key]=false;});
-  // Mouse look
+
   G.ren.domElement.addEventListener('mousedown',function(e){
     G.unlockAudio();
     if(G.state<=S.BED_NEAR_D||G.state===S.TOWN_WALK||G.state===S.TOWN_NEAR){G.drag=true;G.dx=e.clientX;G.dy=e.clientY;G.ren.domElement.style.cursor='grabbing';}
@@ -885,37 +1377,65 @@ function bind(){
   });
   window.addEventListener('mouseup',function(){G.drag=false;if(G.ren)G.ren.domElement.style.cursor='';});
   window.addEventListener('resize',function(){if(!G.isMobile){G.cam.aspect=innerWidth/innerHeight;G.cam.updateProjectionMatrix();G.ren.setSize(innerWidth,innerHeight);}});
-  
-  // Button clicks (mouse)
+
   if(G.btnHeads()) G.btnHeads().addEventListener('click',function(){if(G.battleActive)makeChoice('heads');});
   if(G.btnTails()) G.btnTails().addEventListener('click',function(){if(G.battleActive)makeChoice('tails');});
+  if(G.btnWager()) G.btnWager().addEventListener('click',toggleWager);
+  if(G.btnUseSalt()) G.btnUseSalt().addEventListener('click',useBattleSalt);
+  if(G.btnUseTabako()) G.btnUseTabako().addEventListener('click',useBattleTabako);
+
   if(G.noteDismiss()) G.noteDismiss().addEventListener('click',function(){if(G.state===S.TABLE&&!G.trans)movePaperAside();});
   if(G.btnPickup()) G.btnPickup().addEventListener('click',function(){if(!G.trans)pickupCoin();});
   if(G.btnContinueCoin()) G.btnContinueCoin().addEventListener('click',function(){if(!G.trans)closeAcquiredUI();});
   if(G.btnContinueMap()) G.btnContinueMap().addEventListener('click',function(){if(!G.trans)closeMapAcquired();});
   var btnInst=document.getElementById('btn-continue-instinct');
   if(btnInst) btnInst.addEventListener('click',function(){closeInstinctUI();});
+
   if(G.btnHeal()) G.btnHeal().addEventListener('click',storeHeal);
+  if(G.btnSaltStore()) G.btnSaltStore().addEventListener('click',storeBuySalt);
+  if(G.btnTabakoStore()) G.btnTabakoStore().addEventListener('click',storeBuyTabako);
   if(G.btnCharm()) G.btnCharm().addEventListener('click',storeBuyCharm);
+  if(G.btnAskStore()) G.btnAskStore().addEventListener('click',storeAskLore);
   if(G.btnLeave()) G.btnLeave().addEventListener('click',leaveStore);
-  
-  // Prompt clicks (mouse interaction)
+
+  if(G.btnCloseLore()) G.btnCloseLore().addEventListener('click',closeLoreModal);
+  var hudLore = document.getElementById('hud-lore');
+  if(hudLore) hudLore.addEventListener('click', function(){ if(G.hasCoin) openLoreJournal(); });
+  if(G.hudGasera()) G.hudGasera().addEventListener('click', toggleGaseraFlare);
+
+  if(G.btnEndShatter()) G.btnEndShatter().addEventListener('click',function(){chooseEnding('shatter');});
+  if(G.btnEndPocket()) G.btnEndPocket().addEventListener('click',function(){chooseEnding('pocket');});
+  if(G.btnPlayAgain()) G.btnPlayAgain().addEventListener('click',function(){
+    G.clearProgress();
+    window.location.href = 'index.html';
+  });
+
   if(G.pX()) G.pX().addEventListener('click', function(){
     if(G.state===S.BED_NEAR_T&&!G.trans) startDown();
   });
   if(G.pBldg()) G.pBldg().addEventListener('click', function(){
-    if(G.state===S.TOWN_NEAR&&!G.trans) enterBuilding();
+    if(G.state===S.TOWN_NEAR&&!G.trans){
+      if(G.nearLoreId) openLorePage(G.nearLoreId);
+      else if(G.nearShrineId) useShrine(G.nearShrineId);
+      else enterBuilding();
+    }
   });
 }
 
 /* ---- RENDER LOOP ---- */
 function loop(){
   requestAnimationFrame(loop);
+  var now = Date.now();
+  var dt = Math.min((now - lastFrameTime) / 1000, 0.1);
+  lastFrameTime = now;
+
   move(); applyCam(); checkNear(); tickDown();
-  updateBedroom(); updateTown(); updateBattle();
+  updateBedroom(); updateTown(dt); updateBattle(); updateCompass();
+  if (G.horror) G.horror.update(dt);
+
   if(G.dodgeActive) {
-    G.dodgeTimer -= 0.016;
-    if(G.dodgeTimerBar()) G.dodgeTimerBar().style.width = Math.max(0, (G.dodgeTimer/(G.isMobile ? 4 : 8))*100) + '%';
+    G.dodgeTimer -= dt;
+    if(G.dodgeTimerBar()) G.dodgeTimerBar().style.width = Math.max(0, (G.dodgeTimer / G.dodgeMaxTimer)*100) + '%';
     if(G.dodgeTimer <= 0) dodgeFail();
   }
   if(G.curScene&&G.cam&&G.ren)G.ren.render(G.curScene,G.cam);
@@ -930,214 +1450,145 @@ function toggleWhisper(play) {
   if(!w) return;
   if(play) {
     w.volume = 0.015;
-    w.play().catch(function(){});
+    if (typeof w.play === 'function') w.play().catch(function(){});
   } else {
-    w.pause();
+    if (typeof w.pause === 'function') w.pause();
   }
 }
 
+/* ---- NON-LINEAR PARCHMENT MAP ---- */
 function drawMap() {
   var canvas = document.getElementById('map-canvas');
   if (!canvas) return;
   var ctx = canvas.getContext('2d');
-  var w = canvas.width;
-  var h = canvas.height;
-  
-  // === PARCHMENT BACKGROUND ===
+  var w = canvas.width, h = canvas.height;
+
+  // Parchment background
   var grad = ctx.createLinearGradient(0,0,w,h);
-  grad.addColorStop(0,'#c4a97d'); grad.addColorStop(0.3,'#b89b6a');
-  grad.addColorStop(0.6,'#a88b5e'); grad.addColorStop(1,'#9a7d52');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0,0,w,h);
-  
-  // Noise speckling for dust/dirt
-  for(var sp=0;sp<800;sp++){
-    var sx=Math.random()*w, sy=Math.random()*h;
-    ctx.fillStyle='rgba('+(60+Math.floor(Math.random()*40))+','+(40+Math.floor(Math.random()*30))+','+(20+Math.floor(Math.random()*20))+','+(0.05+Math.random()*0.1)+')';
-    ctx.fillRect(sx,sy,1+Math.random()*2,1+Math.random()*2);
+  grad.addColorStop(0,'#c4a97d'); grad.addColorStop(0.5,'#b09262'); grad.addColorStop(1,'#96784c');
+  ctx.fillStyle = grad; ctx.fillRect(0,0,w,h);
+
+  for(var sp=0;sp<600;sp++){
+    ctx.fillStyle='rgba(50,32,16,'+(0.04+Math.random()*0.09)+')';
+    ctx.fillRect(Math.random()*w,Math.random()*h,2,2);
   }
-  
-  // Water stains
-  ctx.globalAlpha=0.08;
-  for(var ws=0;ws<8;ws++){
-    ctx.fillStyle='#7a6040';
-    ctx.beginPath();
-    ctx.arc(Math.random()*w,Math.random()*h,30+Math.random()*60,0,Math.PI*2);
-    ctx.fill();
-  }
-  ctx.globalAlpha=1.0;
-  
-  // Crease lines
-  ctx.strokeStyle='rgba(80,60,30,0.12)'; ctx.lineWidth=1;
+  ctx.strokeStyle='rgba(80,60,30,0.14)'; ctx.lineWidth=1;
   ctx.beginPath(); ctx.moveTo(0,h*0.33); ctx.lineTo(w,h*0.33); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(0,h*0.66); ctx.lineTo(w,h*0.66); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(w*0.5,0); ctx.lineTo(w*0.5,h); ctx.stroke();
-  
-  // Burnt/dark edges
-  var edgeGrad;
-  // Top
-  edgeGrad=ctx.createLinearGradient(0,0,0,60);
-  edgeGrad.addColorStop(0,'rgba(20,10,0,0.6)'); edgeGrad.addColorStop(1,'rgba(20,10,0,0)');
-  ctx.fillStyle=edgeGrad; ctx.fillRect(0,0,w,60);
-  // Bottom
-  edgeGrad=ctx.createLinearGradient(0,h-60,0,h);
-  edgeGrad.addColorStop(0,'rgba(20,10,0,0)'); edgeGrad.addColorStop(1,'rgba(20,10,0,0.6)');
-  ctx.fillStyle=edgeGrad; ctx.fillRect(0,h-60,w,60);
-  // Left
-  edgeGrad=ctx.createLinearGradient(0,0,60,0);
-  edgeGrad.addColorStop(0,'rgba(20,10,0,0.5)'); edgeGrad.addColorStop(1,'rgba(20,10,0,0)');
-  ctx.fillStyle=edgeGrad; ctx.fillRect(0,0,60,h);
-  // Right
-  edgeGrad=ctx.createLinearGradient(w-60,0,w,0);
-  edgeGrad.addColorStop(0,'rgba(20,10,0,0)'); edgeGrad.addColorStop(1,'rgba(20,10,0,0.5)');
-  ctx.fillStyle=edgeGrad; ctx.fillRect(w-60,0,60,h);
-  
-  // === TITLE ===
+
+  // Title
   ctx.textAlign='center'; ctx.textBaseline='middle';
   ctx.fillStyle='#2a1a08';
-  ctx.font='bold 28px "Pirata One", cursive';
-  ctx.fillText('MAPA NG TAO-GILA', w/2, 40);
+  ctx.font='bold 28px "Pirata One", serif';
+  ctx.fillText('MAPA NG TAO-GILA', w/2, 38);
   ctx.font='italic 14px "IM Fell English", serif';
-  ctx.fillText('— Bayan ng mga Multo at Sumpa —', w/2, 62);
-  // Decorative line
+  ctx.fillText('— Non-Linear Barangay Map —', w/2, 60);
   ctx.strokeStyle='#3a2010'; ctx.lineWidth=1.5;
-  ctx.beginPath(); ctx.moveTo(w/2-120,75); ctx.lineTo(w/2+120,75); ctx.stroke();
-  
-  // === COORDINATE MAPPING ===
-  function mX(x) { return 350 + x * 12; }
-  function mY(z) { return 110 + (10 - z) * 3.6; }
+  ctx.beginPath(); ctx.moveTo(w/2-130,74); ctx.lineTo(w/2+130,74); ctx.stroke();
 
-  // === TRAIL ===
-  if (G.TRAIL_POINTS) {
-    // Trail shadow
-    ctx.beginPath();
-    ctx.strokeStyle='rgba(30,15,5,0.25)'; ctx.lineWidth=14; ctx.lineCap='round'; ctx.lineJoin='round';
-    ctx.setLineDash([]);
-    var pts=G.TRAIL_POINTS;
-    ctx.moveTo(mX(pts[0].x)+2, mY(pts[0].z)+2);
-    for(var j=1;j<pts.length;j++) ctx.lineTo(mX(pts[j].x)+2, mY(pts[j].z)+2);
-    ctx.stroke();
-    // Main trail ink
-    ctx.beginPath();
-    ctx.strokeStyle='#3a2010'; ctx.lineWidth=10;
-    ctx.moveTo(mX(pts[0].x), mY(pts[0].z));
-    for(var j=1;j<pts.length;j++) ctx.lineTo(mX(pts[j].x), mY(pts[j].z));
-    ctx.stroke();
-    // Dashed center line
-    ctx.beginPath();
-    ctx.strokeStyle='rgba(60,40,20,0.3)'; ctx.lineWidth=2;
-    ctx.setLineDash([6,4]);
-    ctx.moveTo(mX(pts[0].x), mY(pts[0].z));
-    for(var j=1;j<pts.length;j++) ctx.lineTo(mX(pts[j].x), mY(pts[j].z));
-    ctx.stroke();
-    ctx.setLineDash([]);
+  // Coordinate mapping: X [-72, 72] -> [55, 645], Z [-145 (North/H), 25 (South/T)] -> [110, 722]
+  function mX(x) { return 350 + x * 4.1; }
+  function mY(z) { return 110 + (z + 145) * 3.6; }
+
+  // Creek ribbon
+  ctx.save();
+  ctx.strokeStyle='rgba(36, 76, 104, 0.55)'; ctx.lineWidth=12; ctx.lineCap='round'; ctx.lineJoin='round';
+  ctx.beginPath();
+  var cPts = [{x:18,z:-126},{x:28,z:-108},{x:33,z:-92},{x:50,z:-82},{x:66,z:-76}];
+  ctx.moveTo(mX(cPts[0].x), mY(cPts[0].z));
+  for(var ci=1;ci<cPts.length;ci++) ctx.lineTo(mX(cPts[ci].x), mY(cPts[ci].z));
+  ctx.stroke(); ctx.restore();
+
+  // Road Network
+  if (G.ROAD_PATHS) {
+    G.ROAD_PATHS.forEach(function(pts){
+      ctx.beginPath(); ctx.strokeStyle='rgba(40,20,8,0.22)'; ctx.lineWidth=11; ctx.lineCap='round'; ctx.lineJoin='round';
+      ctx.moveTo(mX(pts[0].x)+2, mY(pts[0].z)+2);
+      for(var j=1;j<pts.length;j++) ctx.lineTo(mX(pts[j].x)+2, mY(pts[j].z)+2);
+      ctx.stroke();
+
+      ctx.beginPath(); ctx.strokeStyle='#3a2010'; ctx.lineWidth=7;
+      ctx.moveTo(mX(pts[0].x), mY(pts[0].z));
+      for(var j=1;j<pts.length;j++) ctx.lineTo(mX(pts[j].x), mY(pts[j].z));
+      ctx.stroke();
+    });
   }
 
-  // === HAND-DRAWN BUILDING ICONS ===
-  ctx.textAlign='center'; ctx.textBaseline='middle';
+  // Plaza circle
+  ctx.fillStyle='#5c4128';
+  ctx.beginPath(); ctx.arc(mX(0), mY(-25), 11, 0, Math.PI*2); ctx.fill();
+
+  // Lore page '?' markers
+  G.LORE_NOTES.forEach(function(ln){
+    var found = G.loreFound.indexOf(ln.id) >= 0;
+    ctx.font = 'bold 12px "Special Elite", monospace';
+    ctx.fillStyle = found ? 'rgba(60,40,20,0.45)' : '#7a3300';
+    ctx.fillText(found ? '✓' : '?', mX(ln.x), mY(ln.z));
+  });
+
+  // Shrines
+  G.SHRINES.forEach(function(sh){
+    var used = G.shrinesUsed.indexOf(sh.id) >= 0;
+    ctx.fillStyle = used ? 'rgba(60,40,20,0.4)' : '#aa6600';
+    ctx.beginPath(); ctx.arc(mX(sh.x), mY(sh.z), 4, 0, Math.PI*2); ctx.fill();
+  });
+
+  // Buildings
+  var guardianCount = G.keysCollected.filter(function(k){return k!=='diwata';}).length;
   G.BLDGS.forEach(function(b) {
-    var bx = mX(b.x);
-    var by = mY(b.z);
+    var bx = mX(b.x), by = mY(b.z);
     var cleared = b.type==='monster' && G.monstersDefeated.indexOf(b.monster)>=0;
-    var locked = b.type==='boss' && G.keysCollected.length<4;
-    
-    ctx.save();
-    ctx.translate(bx, by);
-    ctx.strokeStyle='#2a1808'; ctx.fillStyle='#2a1808'; ctx.lineWidth=1.5; ctx.lineCap='round';
-    
+    var locked = b.type==='boss' && guardianCount < 4;
+
+    ctx.save(); ctx.translate(bx, by);
+    ctx.strokeStyle='#2a1808'; ctx.fillStyle='#2a1808'; ctx.lineWidth=1.7; ctx.lineCap='round';
+
     if (cleared) {
-      // Skull and crossbones
-      ctx.beginPath(); ctx.arc(0,-2,8,0,Math.PI*2); ctx.stroke();
-      ctx.beginPath(); ctx.arc(-3,-4,2,0,Math.PI*2); ctx.fill();
-      ctx.beginPath(); ctx.arc(3,-4,2,0,Math.PI*2); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(-8,6); ctx.lineTo(8,-2); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(8,6); ctx.lineTo(-8,-2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0,-2,7,0,Math.PI*2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-7,6); ctx.lineTo(7,-4); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(7,6); ctx.lineTo(-7,-4); ctx.stroke();
     } else if (locked) {
-      // Padlock icon
-      ctx.beginPath(); ctx.rect(-6,-2,12,10); ctx.stroke();
-      ctx.beginPath(); ctx.arc(0,-5,5,Math.PI,0); ctx.stroke();
-      ctx.beginPath(); ctx.arc(0,4,2,0,Math.PI*2); ctx.fill();
-    } else if (b.icon==='house') {
-      // Simple house
-      ctx.beginPath(); ctx.moveTo(-10,5); ctx.lineTo(-10,-3); ctx.lineTo(0,-10); ctx.lineTo(10,-3); ctx.lineTo(10,5); ctx.closePath(); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(-3,5); ctx.lineTo(-3,-1); ctx.lineTo(3,-1); ctx.lineTo(3,5); ctx.stroke();
-    } else if (b.icon==='hut') {
-      // Nipa hut with stilts
-      ctx.beginPath(); ctx.moveTo(-12,0); ctx.lineTo(0,-12); ctx.lineTo(12,0); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(-9,0); ctx.lineTo(-9,4); ctx.lineTo(9,4); ctx.lineTo(9,0); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(-7,4); ctx.lineTo(-7,10); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(7,4); ctx.lineTo(7,10); ctx.stroke();
+      ctx.beginPath(); ctx.rect(-6,-2,12,9); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0,-4,5,Math.PI,0); ctx.stroke();
     } else if (b.icon==='store') {
-      // Store with awning
-      ctx.beginPath(); ctx.rect(-10,-4,20,12); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(-12,-4); ctx.lineTo(-10,-8); ctx.lineTo(10,-8); ctx.lineTo(12,-4); ctx.stroke();
-      ctx.setLineDash([2,2]); ctx.beginPath(); ctx.moveTo(-10,-8); ctx.lineTo(-10,-4); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(10,-8); ctx.lineTo(10,-4); ctx.stroke(); ctx.setLineDash([]);
-    } else if (b.icon==='school') {
-      // School with bell tower
-      ctx.beginPath(); ctx.rect(-10,-2,20,10); ctx.stroke();
-      ctx.beginPath(); ctx.rect(-3,-10,6,8); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(0,-12); ctx.lineTo(-1,-10); ctx.lineTo(1,-10); ctx.closePath(); ctx.fill();
-    } else if (b.icon==='cross') {
-      // Chapel with cross
-      ctx.beginPath(); ctx.rect(-10,-2,20,10); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(-8,-2); ctx.lineTo(0,-10); ctx.lineTo(8,-2); ctx.stroke();
-      ctx.lineWidth=2;
-      ctx.beginPath(); ctx.moveTo(0,-14); ctx.lineTo(0,-8); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(-3,-12); ctx.lineTo(3,-12); ctx.stroke();
-      ctx.lineWidth=1.5;
-    } else if (b.icon==='shack') {
-      // Leaning shack
-      ctx.beginPath(); ctx.moveTo(-8,6); ctx.lineTo(-6,-4); ctx.lineTo(8,-6); ctx.lineTo(10,4); ctx.closePath(); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(-6,-4); ctx.lineTo(2,-10); ctx.lineTo(8,-6); ctx.stroke();
+      ctx.fillStyle='#8b4513'; ctx.beginPath(); ctx.rect(-9,-5,18,10); ctx.stroke();
+      ctx.fillText('★', 0, 0);
     } else if (b.icon==='mansion') {
-      // Ornate mansion
-      ctx.beginPath(); ctx.rect(-14,-4,28,14); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(-14,-4); ctx.lineTo(-10,-10); ctx.lineTo(10,-10); ctx.lineTo(14,-4); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(-3,10); ctx.lineTo(-3,2); ctx.lineTo(3,2); ctx.lineTo(3,10); ctx.stroke();
-      ctx.beginPath(); ctx.rect(-12,-2,8,5); ctx.stroke();
-      ctx.beginPath(); ctx.rect(4,-2,8,5); ctx.stroke();
+      ctx.beginPath(); ctx.rect(-13,-4,26,12); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-13,-4); ctx.lineTo(0,-12); ctx.lineTo(13,-4); ctx.stroke();
+    } else {
+      ctx.beginPath(); ctx.moveTo(-9,5); ctx.lineTo(-9,-3); ctx.lineTo(0,-10); ctx.lineTo(9,-3); ctx.lineTo(9,5); ctx.closePath(); ctx.stroke();
     }
     ctx.restore();
-    
-    // Building label
+
     ctx.font='italic 11px "IM Fell English", serif';
     ctx.fillStyle='#2a1a08';
-    ctx.save();
-    ctx.translate(bx, by+18);
-    ctx.rotate((Math.sin(b.x*0.5)*0.08));
-    ctx.fillText(b.name, 0, 0);
-    ctx.restore();
+    ctx.fillText(b.name, bx, by + 17);
   });
-  
-  // === PLAYER MARKER (X marks the spot) ===
-  var px = mX(G.cam.position.x);
-  var py = mY(G.cam.position.z);
-  ctx.strokeStyle='#8b0000'; ctx.lineWidth=3; ctx.lineCap='round';
-  ctx.beginPath(); ctx.moveTo(px-7,py-7); ctx.lineTo(px+7,py+7); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(px+7,py-7); ctx.lineTo(px-7,py+7); ctx.stroke();
-  // Small label
-  ctx.font='bold 10px "IM Fell English", serif';
-  ctx.fillStyle='#8b0000';
-  ctx.fillText('Ikaw', px, py+16);
-  
-  // === COMPASS ROSE ===
-  var cx2=70, cy2=h-70;
+
+  // Rotating Player Directional Arrow
+  var px = mX(G.cam.position.x), py = mY(G.cam.position.z);
+  ctx.save();
+  ctx.translate(px, py);
+  ctx.rotate(-G.yaw);
+  ctx.fillStyle='#8b0000'; ctx.strokeStyle='#fff'; ctx.lineWidth=1.5;
+  ctx.beginPath();
+  ctx.moveTo(0, -11); ctx.lineTo(7, 8); ctx.lineTo(0, 4); ctx.lineTo(-7, 8); ctx.closePath();
+  ctx.fill(); ctx.stroke();
+  ctx.restore();
+  ctx.font='bold 11px "IM Fell English", serif'; ctx.fillStyle='#8b0000';
+  ctx.fillText('Ikaw', px, py + 17);
+
+  // Compass Rose
+  var cx2=68, cy2=h-68;
   ctx.strokeStyle='#3a2010'; ctx.fillStyle='#3a2010'; ctx.lineWidth=1.5;
-  // N-S line
-  ctx.beginPath(); ctx.moveTo(cx2,cy2-25); ctx.lineTo(cx2,cy2+25); ctx.stroke();
-  // E-W line
-  ctx.beginPath(); ctx.moveTo(cx2-25,cy2); ctx.lineTo(cx2+25,cy2); ctx.stroke();
-  // Arrow head N
-  ctx.beginPath(); ctx.moveTo(cx2,cy2-25); ctx.lineTo(cx2-4,cy2-18); ctx.lineTo(cx2+4,cy2-18); ctx.closePath(); ctx.fill();
-  // Labels (Filipino)
-  ctx.font='bold 12px "Pirata One", cursive';
-  ctx.fillText('H',cx2,cy2-32); // Hilaga (North)
-  ctx.fillText('T',cx2,cy2+35); // Timog (South)
-  ctx.fillText('S',cx2+32,cy2); // Silangan (East)
-  ctx.fillText('K',cx2-32,cy2); // Kanluran (West)
-  // Circle
-  ctx.beginPath(); ctx.arc(cx2,cy2,20,0,Math.PI*2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx2,cy2-22); ctx.lineTo(cx2,cy2+22); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx2-22,cy2); ctx.lineTo(cx2+22,cy2); ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx2,cy2,17,0,Math.PI*2); ctx.stroke();
+  ctx.font='bold 12px "Pirata One", serif';
+  ctx.fillText('H',cx2,cy2-30); ctx.fillText('T',cx2,cy2+32);
+  ctx.fillText('S',cx2+28,cy2); ctx.fillText('K',cx2-28,cy2);
 }
 
 document.addEventListener('DOMContentLoaded',G.initGame);
