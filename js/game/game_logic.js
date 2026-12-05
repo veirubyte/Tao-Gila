@@ -26,7 +26,7 @@ G.initGame=function(){
   G.ren=new THREE.WebGLRenderer({antialias:!G.isMobile});
   G.ren.setSize(innerWidth,innerHeight); G.ren.setPixelRatio(Math.min(devicePixelRatio,2));
   G.ren.shadowMap.enabled=true; G.ren.shadowMap.type=THREE.PCFSoftShadowMap;
-  G.ren.toneMapping=THREE.ACESFilmicToneMapping; G.ren.toneMappingExposure=G.isMobile?1.08:0.96;
+  G.ren.toneMapping=THREE.ACESFilmicToneMapping; G.ren.toneMappingExposure=G.isMobile?0.94:0.84;
   G.ren.outputEncoding=THREE.sRGBEncoding;
   G.canvasW().appendChild(G.ren.domElement);
 
@@ -198,6 +198,19 @@ function move(){
         cam.position.z = obs.z + (dz/d)*obs.r;
       }
     });
+    // Trees, boulders, utility poles, carts (solid circles from scene)
+    var solids = G.sceneTown.userData.solidObstacles;
+    if (solids) {
+      for (var so = 0; so < solids.length; so++) {
+        var sob = solids[so];
+        var sdx = cam.position.x - sob.x, sdz = cam.position.z - sob.z;
+        var sd = Math.sqrt(sdx*sdx + sdz*sdz);
+        if (sd < sob.r + 0.25 && sd > 0.001) {
+          cam.position.x = sob.x + (sdx/sd)*(sob.r + 0.25);
+          cam.position.z = sob.z + (sdz/sd)*(sob.r + 0.25);
+        }
+      }
+    }
   }
 
   if(w){
@@ -1102,7 +1115,7 @@ function updateBedroom(){
   if(ud.coinGlow)ud.coinGlow.intensity=(0.6+Math.sin(t*0.5)*0.2)*dim;
   if(ud.bedPlayerLight){
     ud.bedPlayerLight.position.copy(G.cam.position);
-    ud.bedPlayerLight.intensity = G.hasLantern ? (G.isMobile ? 1.15 : 0.9) * dim : 0;
+    ud.bedPlayerLight.intensity = G.hasLantern ? (G.isMobile ? 1.35 : 1.05) * dim : 0;
   }
   if(ud.dustMotes){
     var p=ud.dustMotes.geometry.attributes.position.array;
@@ -1144,24 +1157,59 @@ function updateTown(dt){
       ud.lanternHand.position.z += (tz - ud.lanternHand.position.z)*0.14;
     }
     var flick = 1 + Math.sin(t*0.8)*0.06 + Math.sin(t*2.1)*0.04;
+    if (ud.lanternFlame) {
+      var fl = 1 + Math.sin(t*1.7)*0.12 + Math.sin(t*4.3)*0.08;
+      ud.lanternFlame.scale.set(0.8, 1.7*fl*(flare?1.25:1), 0.8);
+    }
+    if (ud.lanternHand) {
+      // Gentle inertial sway when turning the camera
+      var dyaw = G.yaw - (ud._lastYaw === undefined ? G.yaw : ud._lastYaw);
+      ud._lastYaw = G.yaw;
+      var swayT = Math.max(-0.35, Math.min(0.35, -dyaw*6));
+      ud.lanternHand.rotation.z += (swayT - ud.lanternHand.rotation.z)*0.12;
+    }
     if (ud.lanternPoint) {
-      var basePt = G.isMobile ? 2.2 : 1.75;
+      var basePt = G.isMobile ? 2.35 : 1.95;
       ud.lanternPoint.intensity = (flare ? basePt*1.55 : basePt) * flick * dim;
-      ud.lanternPoint.distance = flare ? 25 : (G.isMobile ? 16 : 14);
+      ud.lanternPoint.distance = flare ? 21 : (G.isMobile ? 13.5 : 12.0);
     }
     if (ud.lanternSpot) {
-      var baseSp = G.isMobile ? 3.2 : 2.5;
+      var baseSp = G.isMobile ? 3.5 : 2.85;
       ud.lanternSpot.intensity = (flare ? baseSp*1.6 : baseSp) * flick * dim;
-      ud.lanternSpot.distance = flare ? 42 : (G.isMobile ? 28 : 25);
+      ud.lanternSpot.distance = flare ? 36 : (G.isMobile ? 24 : 21);
     }
     if (ud.lanternHalo) {
       ud.lanternHalo.material.opacity = (flare ? 0.85 : 0.55) * dim;
     }
   }
 
+  // Palm crowns sway, snapped power-line sparks
+  if (ud.palmCrowns) {
+    for (var pci = 0; pci < ud.palmCrowns.length; pci++) {
+      var pcm = ud.palmCrowns[pci];
+      pcm.rotation.z = Math.sin(t*0.3 + pcm.userData.seed)*0.03;
+      pcm.rotation.x = Math.cos(t*0.25 + pcm.userData.seed)*0.02;
+    }
+  }
+  if (ud.wireSpark) {
+    ud.sparkT = (ud.sparkT === undefined ? 7.5 : ud.sparkT) - dt;
+    if (ud.sparkT <= 0) {
+      ud.sparkT = 6.5 + Math.random()*2;
+      var sdx2 = G.cam.position.x - ud.wireSpark.position.x, sdz2 = G.cam.position.z - ud.wireSpark.position.z;
+      if (Math.sqrt(sdx2*sdx2 + sdz2*sdz2) < 18) {
+        ud.wireSpark.visible = true; ud.sparkOn = 0.12;
+        G.snd('spark');
+      }
+    }
+    if (ud.sparkOn > 0) {
+      ud.sparkOn -= dt;
+      if (ud.sparkOn <= 0) ud.wireSpark.visible = false;
+    }
+  }
+
   // Smoothly push back fog when Gasera flare is active
   if (G.sceneTown.fog && typeof ud.baseFogDensity === 'number') {
-    var targetFog = flare ? ud.baseFogDensity * 0.72 : ud.baseFogDensity;
+    var targetFog = flare ? ud.baseFogDensity * 0.62 : ud.baseFogDensity;
     G.sceneTown.fog.density += (targetFog - G.sceneTown.fog.density) * 0.12;
   }
 
@@ -1475,16 +1523,32 @@ function snd(t){G.snd(t);}
 function show(el){if(el)el.classList.remove('hidden');}
 function hide(el){if(el)el.classList.add('hidden');}
 
+/* Sitsit (whistle): never loops. toggleWhisper only arms/disarms it; the
+   Horror Director fires ONE single call every 5 minutes via G.playSingleSitsit(). */
+var sitsitStopTimer = null;
+G.sitsitAllowed = false;
 function toggleWhisper(play) {
+  G.sitsitAllowed = !!play;
+  if (play) return;
   var w = document.getElementById('whisper-audio');
-  if(!w) return;
-  if(play) {
-    w.volume = 0.015;
-    if (typeof w.play === 'function') w.play().catch(function(){});
-  } else {
-    if (typeof w.pause === 'function') w.pause();
-  }
+  if (sitsitStopTimer) { clearTimeout(sitsitStopTimer); sitsitStopTimer = null; }
+  if (!w) return;
+  try { if (typeof w.pause === 'function') w.pause(); w.currentTime = 0; } catch(e){}
 }
+G.playSingleSitsit = function() {
+  var w = document.getElementById('whisper-audio');
+  if (!w) return;
+  if (sitsitStopTimer) { clearTimeout(sitsitStopTimer); sitsitStopTimer = null; }
+  try {
+    w.loop = false; w.currentTime = 0; w.volume = 0.045;
+    var p = w.play();
+    if (p && p.catch) p.catch(function(){});
+  } catch(e){}
+  sitsitStopTimer = setTimeout(function(){
+    try { w.pause(); w.currentTime = 0; } catch(e){}
+    sitsitStopTimer = null;
+  }, 4400);
+};
 
 /* ---- NON-LINEAR PARCHMENT MAP ---- */
 function drawMap() {

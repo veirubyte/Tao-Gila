@@ -163,22 +163,23 @@
     if (on && !cricketTimer) {
       cricketTimer = setInterval(function(){
         if (!townAmbOn || state !== S.TOWN_WALK && state !== S.TOWN_NEAR) return;
+        if (Math.random() > 0.7) return;
         try {
+          // Quiet rural night rustle (no shrill whistle-like tones)
           var c = ac(); if (c.state === 'suspended') return;
           var now = c.currentTime;
-          for (var k = 0; k < 3; k++) {
-            var o = c.createOscillator(); o.type = 'sine';
-            o.frequency.value = 4100 + Math.random()*350;
-            var g = c.createGain();
-            var t = now + k * 0.065;
-            g.gain.setValueAtTime(0.0001, t);
-            g.gain.linearRampToValueAtTime(0.012, t + 0.015);
-            g.gain.exponentialRampToValueAtTime(0.0001, t + 0.045);
-            o.connect(g); g.connect(c.destination);
-            o.start(t); o.stop(t + 0.05);
-          }
+          var nb = c.createBuffer(1, Math.floor(c.sampleRate*0.06), c.sampleRate);
+          var nd = nb.getChannelData(0);
+          for (var i = 0; i < nd.length; i++) nd[i] = Math.random()*2-1;
+          var ns = c.createBufferSource(); ns.buffer = nb;
+          var nf = c.createBiquadFilter(); nf.type = 'bandpass'; nf.frequency.value = 2300 + Math.random()*400; nf.Q.value = 4.5;
+          var ng = c.createGain();
+          ng.gain.setValueAtTime(0.0001, now);
+          ng.gain.linearRampToValueAtTime(0.004, now + 0.015);
+          ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.06);
+          ns.connect(nf); nf.connect(ng); ng.connect(c.destination); ns.start(now);
         } catch(e){}
-      }, 2800);
+      }, 10500);
     }
   }
 
@@ -290,6 +291,12 @@
           var cg=c.createGain(); cg.gain.setValueAtTime(0.06,now); cg.gain.exponentialRampToValueAtTime(0.001,now+0.5);
           o.connect(cg); cg.connect(c.destination); o.start(now); o.stop(now+0.5);
         });
+      } else if (type==='spark') {
+        b=c.createBuffer(1,Math.floor(c.sampleRate*0.08),c.sampleRate); d=b.getChannelData(0);
+        for(var i=0;i<d.length;i++) d[i]=(Math.random()*2-1)*(Math.random()>0.55?1:0.15);
+        s=c.createBufferSource(); s.buffer=b; f=c.createBiquadFilter(); f.type='highpass'; f.frequency.value=1800;
+        g=c.createGain(); g.gain.setValueAtTime(0.04,now); g.gain.exponentialRampToValueAtTime(0.001,now+0.08);
+        s.connect(f); f.connect(g); g.connect(c.destination); s.start(now);
       } else if (type==='shrine') {
         [440, 660, 880].forEach(function(fr, idx){
           o=c.createOscillator(); o.type='sine'; o.frequency.value=fr;
@@ -470,16 +477,66 @@
 
   function barkTex(w, h) {
     var c=document.createElement('canvas'); c.width=w; c.height=h; var ctx=c.getContext('2d');
-    ctx.fillStyle='#1c130c'; ctx.fillRect(0,0,w,h);
-    for(var i=0;i<60;i++){
+    ctx.fillStyle='#140d08'; ctx.fillRect(0,0,w,h);
+    for(var i=0;i<90;i++){
       var x=Math.random()*w;
-      ctx.strokeStyle = Math.random()>0.4 ? 'rgba(0,0,0,0.45)' : 'rgba(65,45,28,0.35)';
-      ctx.lineWidth = 1 + Math.random()*2.5;
+      ctx.strokeStyle = Math.random()>0.4 ? 'rgba(0,0,0,0.55)' : 'rgba(58,39,24,0.38)';
+      ctx.lineWidth = 1 + Math.random()*2.8;
       ctx.beginPath(); ctx.moveTo(x,0);
-      for(var y=0;y<=h;y+=16) ctx.lineTo(x + (Math.random()-0.5)*6, y);
+      for(var y=0;y<=h;y+=14) ctx.lineTo(x + Math.sin(y*0.05+i)*3 + (Math.random()-0.5)*4, y);
       ctx.stroke();
     }
-    var t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; return t;
+    for(var k=0;k<5;k++){
+      ctx.fillStyle='rgba(0,0,0,0.6)';
+      ctx.beginPath(); ctx.ellipse(Math.random()*w, Math.random()*h*0.8, 3+Math.random()*4, 6+Math.random()*8, 0, 0, Math.PI*2); ctx.fill();
+    }
+    var mg=ctx.createLinearGradient(0,h*0.75,0,h);
+    mg.addColorStop(0,'rgba(16,26,12,0)'); mg.addColorStop(1,'rgba(16,26,12,0.35)');
+    ctx.fillStyle=mg; ctx.fillRect(0,h*0.75,w,h*0.25);
+    var t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.encoding=THREE.sRGBEncoding; return t;
+  }
+
+  function foliageTex(w, h) {
+    var c=document.createElement('canvas'); c.width=w; c.height=h; var ctx=c.getContext('2d');
+    ctx.fillStyle='#071106'; ctx.fillRect(0,0,w,h);
+    var cols=['#0c1b0a','#162b12','#1f3818','#071106'];
+    for(var i=0;i<220;i++){
+      ctx.fillStyle=cols[Math.floor(Math.random()*cols.length)];
+      ctx.beginPath(); ctx.ellipse(Math.random()*w, Math.random()*h, 3+Math.random()*9, 2+Math.random()*6, Math.random()*Math.PI, 0, Math.PI*2); ctx.fill();
+    }
+    var t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.encoding=THREE.sRGBEncoding; return t;
+  }
+
+  function rockTex(w, h) {
+    var c=document.createElement('canvas'); c.width=w; c.height=h; var ctx=c.getContext('2d');
+    ctx.fillStyle='#1c1b19'; ctx.fillRect(0,0,w,h);
+    for(var i=0;i<700;i++){
+      ctx.fillStyle = Math.random()>0.5 ? 'rgba(0,0,0,0.18)' : 'rgba(75,72,66,0.12)';
+      var s=1+Math.random()*3; ctx.fillRect(Math.random()*w, Math.random()*h, s, s);
+    }
+    ctx.strokeStyle='rgba(0,0,0,0.5)'; ctx.lineWidth=1.2;
+    for(var f=0;f<6;f++){
+      ctx.beginPath(); var fx=Math.random()*w, fy=Math.random()*h; ctx.moveTo(fx,fy);
+      for(var sg=0;sg<5;sg++){ fx+=(Math.random()-0.5)*40; fy+=(Math.random()-0.5)*40; ctx.lineTo(fx,fy); }
+      ctx.stroke();
+    }
+    for(var m=0;m<10;m++){
+      ctx.fillStyle='rgba(18,28,14,0.28)';
+      ctx.beginPath(); ctx.ellipse(Math.random()*w, Math.random()*h, 6+Math.random()*16, 4+Math.random()*10, Math.random()*3, 0, Math.PI*2); ctx.fill();
+    }
+    var t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.encoding=THREE.sRGBEncoding; return t;
+  }
+
+  function bambooTex(w, h) {
+    var c=document.createElement('canvas'); c.width=w; c.height=h; var ctx=c.getContext('2d');
+    ctx.fillStyle='#263618'; ctx.fillRect(0,0,w,h);
+    for(var i=0;i<14;i++){
+      var y=i*(h/14);
+      ctx.fillStyle='rgba(8,12,5,0.75)'; ctx.fillRect(0,y,w,3);
+      ctx.fillStyle='rgba(60,76,36,0.25)'; ctx.fillRect(0,y+3,w,2);
+    }
+    for(var s=0;s<30;s++){ ctx.fillStyle='rgba(0,0,0,0.12)'; ctx.fillRect(Math.random()*w,0,1,h); }
+    var t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.encoding=THREE.sRGBEncoding; return t;
   }
 
   var _glowTexCache = null;
@@ -807,6 +864,7 @@
     ac:ac, unlockAudio:unlockAudio, snd:snd, setAmbient:setAmbient, setTownAmbience:setTownAmbience,
     typeWrite:typeWrite, updateHUD:updateHUD, showHUD:showHUD, takeDmg:takeDmg, heal:heal,
     woodTex:woodTex, sawaliTex:sawaliTex, plasterTex:plasterTex, yeroTex:yeroTex, barkTex:barkTex, glowTex:glowTex,
+    foliageTex:foliageTex, rockTex:rockTex, bambooTex:bambooTex,
     cacheDom:cacheDom, generateNotePaper:generateNotePaper,
     saveProgress:saveProgress, loadProgress:loadProgress, clearProgress:clearProgress,
     collectKey: function(id) {

@@ -244,11 +244,15 @@ game.html (Main Game)
 20. Candle cluster + cobwebs + wall cracks
 
 ### Town (scenes_town.js) — Key Elements & Dark Lighting Calibration
-- Pitch-dark night sky/fog baseline (`0x010204`, `FogExp2` density `0.052` desktop / `0.046` mobile), low ambient hemisphere (`0.09` desktop / `0.13` mobile), and faint moon (`0.10` desktop / `0.14` mobile)
-- Non-linear barangay road network (Central Spine + West Bamboo Loop + East Chapel/Creek Loop) with high-contrast earthy brown road albedo so paths stay dark outside the *Gasera* yet readable inside the beam
-- **90% streetlight reduction**: 2 remaining lit streetlamps (Central Plaza Signpost + dying sputtering Northern Crossroads lamp) and 10 unlit dead wooden utility poles
-- First-person held 3D *Gasera* PointLight + SpotLight rig (`[F]` / `🏮` flare pushes back fog and illuminates the road), calibrated across desktop, portrait mobile (`fov <= 84°`, safe lower-right offsets), and landscape mobile via `G.calibrateViewport()`
-- Dynamic 6-PointLight pool snapping to nearest active landmarks, 26 sparse *Alitaptap* fireflies, 7 *Talaarawan* lore crates, 4 candle shrines, and 4 Stick Mansion ritual braziers
+- **1995 eclipse night**: near-black sky/fog baseline (`0x000102`, `FogExp2` density `0.072` desktop / `0.062` mobile), very low hemisphere (`0.025` / `0.042`) and moon (`0.030` / `0.048`) lights, a pitch-dark eclipsed moon with a thin blood-amber corona ring, renderer exposure `0.84` desktop / `0.94` mobile. The held *Gasera* (`lanternPoint` `1.95`/`2.35`, `lanternSpot` `2.85`/`3.5`) is the primary light; props that used to glow (name signs, lore pages, sari-sari sachets) are now lit `MeshStandardMaterial`s so they only appear inside the beam
+- Non-linear barangay road network (Central Spine + West Bamboo Loop + East Chapel/Creek Loop) with gravel speckles and cart-ruts so paths read inside the *Gasera* pool but stay black outside it
+- **Streetlights**: only 2 working lamps (Central Plaza Signpost + dying sputtering Northern Crossroads lamp)
+- **Poste & wires**: 18 weathered utility poles (2 lit + 16 unlit, `sc.userData.poleCount`) connected by sagging catenary power lines (one merged `cableMesh`, dual lines per span), service drops into 5 houses, rusty pole transformers, three snapped dangling cables, and a spark at the Northern Crossroads pole (`G.snd('spark')`)
+- **Trees (merged `Batch` meshes, few draw calls)**: Acacia/Narra shade trees (buttress fins, forked limbs, leafy canopy clusters, hanging vines), curved Niyog coconut palms (ringed trunk, drooping fronds that sway), twisted dead strangler trees, 10 swaying Kawayan bamboo clumps, and an upgraded giant Balete (buttress fins, 5 layered canopies, 26 aerial roots)
+- **Decor**: mossy boulder clusters (`rockCount`), broken bamboo fences, abandoned *kariton* carts, bangko benches, rusty drums, tapayan jars, a crooked "SITIO TAO-GILA / OCT 1995" sign, fiesta *banderitas* across the plaza, and *talahib* grass tufts. Trees, big rocks, poles, carts and bamboo are solid (`sc.userData.solidObstacles`, pushed out in `move()`); the spawn lane `(0,12.5)->(0,-15)` is kept clear
+- First-person held 3D *Gasera* (stepped brass fount, guard struts, bail, flickering teardrop flame, sway when turning) with PointLight + SpotLight (`[F]` / `🏮` flare pushes back fog), calibrated across desktop, portrait mobile (`fov <= 84°`, safe lower-right offsets), and landscape mobile via `G.calibrateViewport()`
+- Dynamic 6-PointLight pool snapping to nearest active landmarks, 14 sparse *Alitaptap* fireflies, 7 *Talaarawan* lore crates, 4 candle shrines, 4 Stick Mansion ritual braziers
+- **Sitsit (whistle)**: `assets/Video Project 4.m4a` is a 24.8s clip of repeated "psst" calls and no longer loops. `toggleWhisper()` only arms it; the Horror Director fires exactly one call (first ~4.4s) every 300s via `G.playSingleSitsit()`
 
 ### Battle Room (in scenes_town.js)
 - Simple dark box room (10×10×6)
@@ -337,6 +341,8 @@ The Diwata is the **final boss**. She has:
 - [x] **3D Engine Core** (engine.js) — State machine, `localStorage` checkpoints (`taoGilaSave_v2`), Web Audio synthesis (jumpscare, heartbeat, thunder, baby cry, lantern, shrine, crickets), procedural textures (`woodTex`, `sawaliTex`, `plasterTex`, `yeroTex`, `barkTex`, `glowTex`)
 - [x] **Bedroom Scene** (scenes_bedroom.js) — Sawali walls, volumetric moonlight shaft + dust motes, hidden window scare figure, *Gasera* + Coin + Map acquisition
 - [x] **Non-Linear Barangay Town** (scenes_town.js) — Central Plaza (wishing well & 4-way signpost), West Bamboo Grove, East Chapel & Graveyard, NW Barrio School (creaking swing), NE Creek & Giant Balete Tree, 4 Mansion Ritual Braziers, 7 *Talaarawan* Lore Pages, 4 Candle Shrines
+- [x] **Eclipse Darkness, Props & Sitsit Fix** — Darker 1995-eclipse atmosphere (`0x000102`, fog `0.072`/`0.062`), non-looping sitsit (one call per 300s), rebuilt Filipino trees, 18 connected utility poles with sagging wires and a sparking snapped cable, boulders, bamboo fences, carts and yard props, with trees/rocks/poles as solid obstacles
+
 - [x] **Dark Atmosphere & Mobile Calibration** — Restored pitch-dark night baseline (`0x010204`), cut streetlamps by ~90% (18 → 2 sparse working lamps + 10 unlit dead utility poles), added bedroom *Gasera* pickup light, and calibrated `G.isMobile` startup detection, portrait/landscape FOV + held *Gasera* frustum framing (`calibrateViewport`), and mobile battle/store/Gasera touch layouts
 - [x] **Horror Director** (horror_director.js) — Anticipation-dipped lunge/peek jumpscares with SVG claw marks, bedroom door scare, zone approach scares, 3D fog stalkers, lightning & thunder, low-HP heartbeat
 - [x] **Tactical Battle System** (game_logic.js) — 3D coin flip, `[W]` Soul Wager (2×), `[3]` Blessed Salt, `[4]` Tabako, creature-specific dodge curses (scramble, skull decoy, blood drain, Balete smoke), Diwata Phase 2 Blood Eclipse

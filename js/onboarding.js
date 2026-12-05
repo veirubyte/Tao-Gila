@@ -134,11 +134,17 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function startWhisper() {
         if (!whisperAudio || whisperStarted) return;
-        whisperAudio.volume = 0.015;
+        // Play a SINGLE sitsit call only (first ~4.4s of the clip), never loop
+        whisperAudio.loop = false;
+        whisperAudio.currentTime = 0;
+        whisperAudio.volume = 0.03;
         const playPromise = whisperAudio.play();
         if (playPromise) {
             playPromise.then(() => {
                 whisperStarted = true;
+                setTimeout(() => {
+                    try { whisperAudio.pause(); whisperAudio.currentTime = 0; } catch (e) {}
+                }, 4400);
             }).catch(() => {
                 // Blocked by autoplay — will retry on user interaction
                 whisperStarted = false;

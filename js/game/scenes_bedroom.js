@@ -4,8 +4,8 @@
 
   G.buildBedroom = function(){
     var sc = new THREE.Scene();
-    sc.background = new THREE.Color(0x040306);
-    sc.fog = new THREE.FogExp2(0x040306, G.isMobile ? 0.028 : 0.036);
+    sc.background = new THREE.Color(0x020204);
+    sc.fog = new THREE.FogExp2(0x020204, G.isMobile ? 0.036 : 0.045);
     G.sceneBed = sc;
 
     // 1. Floor (rich aged wood planks)
@@ -68,9 +68,17 @@
     moonHalo.scale.set(9,9,1); moonHalo.position.set(-3,3,-7.8); winG.add(moonHalo);
 
     for(var i=0;i<4;i++){
-      var tr=new THREE.Mesh(new THREE.CylinderGeometry(0.28,0.5,6.5,6),new THREE.MeshStandardMaterial({color:0x0a0705}));
-      tr.position.set((Math.random()-0.5)*8,-1.5,-4-Math.random()*2);
-      winG.add(tr);
+      var tg=new THREE.Group();
+      var trkM=new THREE.MeshStandardMaterial({color:0x0a0705, roughness:1});
+      tg.add(mk(new THREE.CylinderGeometry(0.22,0.46,6.5,6),trkM,[0,0,0]));
+      [[-0.8,2.4,0.5],[0.9,2.9,-0.4]].forEach(function(bp){
+        var lb=mk(new THREE.CylinderGeometry(0.06,0.16,2.6,5),trkM,[bp[0],bp[1],bp[2]]);
+        lb.rotation.z=bp[0]<0?0.8:-0.8; tg.add(lb);
+      });
+      var cnp=new THREE.Mesh(new THREE.IcosahedronGeometry(1.5,0),new THREE.MeshStandardMaterial({color:0x050a05, roughness:1}));
+      cnp.position.set(0,3.8,0); cnp.scale.set(1.2,0.7,1.2); tg.add(cnp);
+      tg.position.set((Math.random()-0.5)*8,-1.5,-4-Math.random()*2);
+      winG.add(tg);
     }
 
     // Scare Figure outside window (revealed during post-coin scare)
@@ -88,7 +96,7 @@
     winG.position.set(-5.9,2.5,0); winG.rotation.y=Math.PI/2; sc.add(winG);
 
     // Moonlight + Volumetric Moonbeam Shaft + Dust Motes
-    var ml=new THREE.SpotLight(0x7799dd, G.isMobile ? 1.7 : 1.4, 16, Math.PI/4, 0.55, 1);
+    var ml=new THREE.SpotLight(0x7799dd, G.isMobile ? 1.25 : 0.95, 16, Math.PI/4, 0.55, 1);
     ml.position.set(-5.2,4.1,0); ml.target.position.set(0.5,0,0);
     ml.castShadow=true; ml.shadow.mapSize.set(G.isMobile?512:1024, G.isMobile?512:1024); ml.shadow.bias=-0.001;
     sc.add(ml); sc.add(ml.target);
@@ -314,8 +322,8 @@
     });
 
     // === LIGHTING ===
-    sc.add(new THREE.HemisphereLight(0x222f42, 0x0b0705, G.isMobile ? 0.22 : 0.15));
-    var key=new THREE.DirectionalLight(0x3a4a68, G.isMobile ? 0.25 : 0.18);
+    sc.add(new THREE.HemisphereLight(0x222f42, 0x0b0705, G.isMobile ? 0.15 : 0.09));
+    var key=new THREE.DirectionalLight(0x3a4a68, G.isMobile ? 0.17 : 0.11);
     key.position.set(-3,5,2); key.castShadow=true;
     key.shadow.mapSize.set(G.isMobile?512:1024, G.isMobile?512:1024); key.shadow.camera.near=0.5; key.shadow.camera.far=15;
     key.shadow.camera.left=-6; key.shadow.camera.right=6; key.shadow.camera.top=6; key.shadow.camera.bottom=-6;

@@ -16,6 +16,9 @@
   var stalkerSpawnTimer = 8;
   var bedFlickerTimer = 0;
   var scareDimTimer = 0;
+  var SITSIT_INTERVAL = 300; // 5 minutes between single sitsit calls
+  var sitsitTimer = 300;
+  var lastSitsitAt = 0;
 
   function triggerJumpscare(opts) {
     opts = opts || {};
@@ -250,6 +253,18 @@
 
     // Outdoor Town horror director
     if (G.curScene === G.sceneTown && (G.state === S.TOWN_WALK || G.state === S.TOWN_NEAR)) {
+      // Sitsit (whistle): one single call every 5 minutes
+      if (G.sitsitAllowed) {
+        sitsitTimer -= dt;
+        if (sitsitTimer <= 0) {
+          sitsitTimer = SITSIT_INTERVAL;
+          if (Date.now() - lastSitsitAt >= 295000) {
+            lastSitsitAt = Date.now();
+            if (G.playSingleSitsit) G.playSingleSitsit();
+          }
+        }
+      }
+
       // Lightning & Thunder
       lightningTimer -= dt;
       if (lightningTimer <= 0) {
@@ -261,10 +276,11 @@
         lightningPhase = Math.max(0, lightningPhase - dt);
         var ud = G.sceneTown.userData;
         var flashOn = (lightningPhase > 0.27) || (lightningPhase > 0.06 && lightningPhase < 0.20);
-        var restMoon = typeof ud.baseMoonIntensity === 'number' ? ud.baseMoonIntensity : (G.isMobile ? 0.14 : 0.10);
-        var restBg = typeof ud.baseBgHex === 'number' ? ud.baseBgHex : 0x010204;
+        var restMoon = typeof ud.baseMoonIntensity === 'number' ? ud.baseMoonIntensity : (G.isMobile ? 0.048 : 0.030);
+        var restBg = typeof ud.baseBgHex === 'number' ? ud.baseBgHex : 0x000102;
         if (ud.moonLight) ud.moonLight.intensity = flashOn ? 2.4 : restMoon;
         if (G.sceneTown.background) G.sceneTown.background.setHex(flashOn ? 0x162232 : restBg);
+        if (G.sceneTown.fog && G.sceneTown.fog.color) G.sceneTown.fog.color.setHex(flashOn ? 0x0d1520 : restBg);
       }
 
       // 3D Fog Stalkers
@@ -284,6 +300,7 @@
     triggerJumpscare: triggerJumpscare,
     triggerLightning: triggerLightning,
     update: update,
+    getSitsitState: function () { return { timer: sitsitTimer, interval: SITSIT_INTERVAL }; },
     getDimMultiplier: function () {
       if (scareDimTimer > 0) return 0.15;
       if (bedFlickerTimer > 0) return (Math.sin(bedFlickerTimer * 45) > 0 ? 0.15 : 1.0);
