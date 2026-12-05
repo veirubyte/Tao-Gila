@@ -261,8 +261,10 @@
         lightningPhase = Math.max(0, lightningPhase - dt);
         var ud = G.sceneTown.userData;
         var flashOn = (lightningPhase > 0.27) || (lightningPhase > 0.06 && lightningPhase < 0.20);
-        if (ud.moonLight) ud.moonLight.intensity = flashOn ? 3.0 : (G.isMobile ? 0.65 : 0.50);
-        if (G.sceneTown.background) G.sceneTown.background.setHex(flashOn ? 0x1e2c3d : 0x05090e);
+        var restMoon = typeof ud.baseMoonIntensity === 'number' ? ud.baseMoonIntensity : (G.isMobile ? 0.14 : 0.10);
+        var restBg = typeof ud.baseBgHex === 'number' ? ud.baseBgHex : 0x010204;
+        if (ud.moonLight) ud.moonLight.intensity = flashOn ? 2.4 : restMoon;
+        if (G.sceneTown.background) G.sceneTown.background.setHex(flashOn ? 0x162232 : restBg);
       }
 
       // 3D Fog Stalkers

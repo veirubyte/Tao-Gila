@@ -8,7 +8,7 @@
 
   /* ========== RELIABLE MOBILE DETECTION ========== */
   var isMobile = (function(){
-    // Check touch support + either narrow screen or mobile UA
+    if (typeof G.isMobile === 'boolean') return G.isMobile;
     var hasTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
     var narrow = (Math.min(screen.width, screen.height) < 900);
     var mobileUA = /Android|iPhone|iPad|iPod|webOS|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
@@ -36,12 +36,13 @@
 
     /* ========== RENDERER OPTIMIZATION ========== */
     G.ren.setPixelRatio(1);
-    var scale = 0.7;
+    var scale = 0.78;
     var w = Math.floor(innerWidth * scale);
     var h = Math.floor(innerHeight * scale);
     G.ren.setSize(w, h, false);
     G.ren.domElement.style.width = '100%';
     G.ren.domElement.style.height = '100%';
+    if (G.calibrateViewport) G.calibrateViewport();
 
     // Disable antialias-like expensive features
     if (G.ren.shadowMap) {
@@ -56,8 +57,10 @@
       });
     }
 
-    // Keep balanced moonlit mist density for phone screen visibility
-    if (G.sceneTown && G.sceneTown.fog) G.sceneTown.fog.density = 0.023;
+    // Preserve dark atmospheric fog density defined in scenes_town.js
+    if (G.sceneTown && G.sceneTown.fog && G.sceneTown.userData && G.sceneTown.userData.baseFogDensity) {
+      G.sceneTown.fog.density = G.sceneTown.userData.baseFogDensity;
+    }
 
     // Disable film grain (expensive on mobile GPU)
     var grain = document.getElementById('film-grain');
@@ -71,20 +74,19 @@
     setupContextHint();
     setupMobileTextOverrides();
 
-    // Override resize to maintain lower resolution
-    window.addEventListener('resize', function(){
+    // Override resize & orientationchange to maintain lower resolution and calibrate frustum
+    function handleMobileResize(){
       if (G.ren) {
         var rw = Math.floor(innerWidth * scale);
         var rh = Math.floor(innerHeight * scale);
         G.ren.setSize(rw, rh, false);
         G.ren.domElement.style.width = '100%';
         G.ren.domElement.style.height = '100%';
-        if (G.cam) {
-          G.cam.aspect = innerWidth / innerHeight;
-          G.cam.updateProjectionMatrix();
-        }
       }
-    });
+      if (G.calibrateViewport) G.calibrateViewport();
+    }
+    window.addEventListener('resize', handleMobileResize);
+    window.addEventListener('orientationchange', function(){ setTimeout(handleMobileResize, 120); });
   });
 
   /* ========== VIRTUAL JOYSTICK ========== */
@@ -281,9 +283,11 @@
     wire(btnGasera, 'f');
     wire(btnFlee, 'Escape');
 
-    // Also make existing UI buttons easier to tap — increase their touch area
-    var existingBtns = document.querySelectorAll('.choice-btn, .tactic-btn, .store-btn, #note-dismiss, #btn-pickup, #btn-continue-coin, #btn-continue-map, #btn-continue-instinct, #btn-close-lore');
-    existingBtns.forEach(function(b){
+    // Tailor minimum touch heights per button category so battle tactics and store grid stay compact
+    document.querySelectorAll('.choice-btn').forEach(function(b){ b.style.minHeight = '46px'; b.style.touchAction = 'manipulation'; });
+    document.querySelectorAll('.tactic-btn').forEach(function(b){ b.style.minHeight = '32px'; b.style.touchAction = 'manipulation'; });
+    document.querySelectorAll('.store-btn').forEach(function(b){ b.style.minHeight = '40px'; b.style.touchAction = 'manipulation'; });
+    document.querySelectorAll('#note-dismiss, #btn-pickup, #btn-continue-coin, #btn-continue-map, #btn-continue-instinct, #btn-close-lore').forEach(function(b){
       b.style.minHeight = '44px';
       b.style.touchAction = 'manipulation';
     });
@@ -442,20 +446,26 @@
 
   /* ========== MOBILE TEXT OVERRIDES (Fix #5) ========== */
   function setupMobileTextOverrides(){
-    // Override the typeWrite function to intercept "Press Space" messages
+    // Override the typeWrite function to replace keyboard shortcuts with touch cues
     var origTypeWrite = G.typeWrite;
     G.typeWrite = function(el, text, spd, cb){
-      // Replace keyboard-specific instructions with mobile-friendly ones
       text = text.replace('[Press Space to take out the coin]', '[Tap ⚡ to take out the coin]');
       text = text.replace('Press Space', 'Tap ⚡');
-      // Also handle map-related text
       text = text.replace('press M', 'tap 🗺');
       text = text.replace('Press M', 'Tap 🗺');
-      text = text.replace('[M]', '[🗺]');
+      text = text.replace(/\[M\]/g, '[🗺]');
+      text = text.replace(/\[F\]/g, '🏮');
+      text = text.replace(/\[J\]/g, '📜');
+      text = text.replace(/\[3\]/g, 'Blessed Salt');
+      text = text.replace(/\[4\]/g, 'Tabako');
       return origTypeWrite.call(G, el, text, spd, cb);
     };
 
-    // Also fix the static HTML elements that reference keyboard keys
+    var coinPs = document.querySelectorAll('#coin-acquired-ui p');
+    if (coinPs && coinPs.length > 1) {
+      coinPs[1].innerHTML = 'Flip the 1995 coin to banish the dark. Tap <span style="color:var(--gold);">🗺</span> for Map, <span style="color:var(--gold);">🏮</span> to flare your Gasera, and <span style="color:var(--gold);">📜</span> for your Talaarawan journal.';
+    }
+
     // Map acquired UI text
     var mapAcqText = document.querySelector('#map-acquired-ui p');
     if (mapAcqText) {

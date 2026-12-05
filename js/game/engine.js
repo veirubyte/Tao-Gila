@@ -686,6 +686,16 @@
     { id:'shrine_north',  x:3.2,   z:-80.0, name:'Northern Boundary Shrine' }
   ];
 
+  /* ---------- AUTHORITATIVE MOBILE DETECTION (available before scene builds) ---------- */
+  var isMobileInit = (function(){
+    var hasTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+    var sw = (typeof screen !== 'undefined') ? Math.min(screen.width, screen.height) : window.innerWidth;
+    var iw = Math.min(window.innerWidth, window.innerHeight);
+    var narrow = (sw < 900) || (iw < 900);
+    var mobileUA = /Android|iPhone|iPad|iPod|webOS|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent || '');
+    return !!(hasTouch && (narrow || mobileUA));
+  })();
+
   /* ---------- EXPOSE GLOBAL TG ---------- */
   window.TG = {
     S:S, MON:MON, BLDGS:BLDGS, ROAD_PATHS:ROAD_PATHS, TRAIL_POINTS:TRAIL_POINTS,
@@ -744,7 +754,7 @@
     get coinPhase(){return coinPhase;}, set coinPhase(v){coinPhase=v;},
     get coinResult(){return coinResult;}, set coinResult(v){coinResult=v;},
     get coinCB(){return coinCB;}, set coinCB(v){coinCB=v;},
-    keys:keys, drag:drag, isMobile:('ontouchstart' in window && screen.width < 1024),
+    keys:keys, drag:drag, isMobile:isMobileInit,
     get dx(){return dx;}, set dx(v){dx=v;},
     get dy(){return dy;}, set dy(v){dy=v;},
 

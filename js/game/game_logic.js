@@ -3,11 +3,26 @@
 var G=window.TG,S=G.S;
 var stepT=0, lastFrameTime=Date.now(), storeAskIdx=0;
 
+G.calibrateViewport = function(){
+  if (!G.cam) return;
+  var w = Math.max(1, innerWidth), h = Math.max(1, innerHeight);
+  var aspect = w / h;
+  G.cam.fov = (aspect < 1.0) ? Math.min(84, Math.round(62 / Math.pow(aspect, 0.38))) : 62;
+  G.cam.aspect = aspect;
+  G.cam.updateProjectionMatrix();
+
+  // Keep held 3D Gasera cleanly visible in lower-right corner across portrait/landscape/desktop
+  G._lanternBaseX  = aspect < 0.65 ? 0.115 : aspect < 1.0 ? 0.18 : 0.31;
+  G._lanternFlareX = aspect < 0.65 ? 0.055 : aspect < 1.0 ? 0.10 : 0.17;
+  G._lanternBaseY  = aspect < 0.75 ? -0.25 : -0.28;
+};
+
 G.initGame=function(){
   G.cacheDom();
 
-  G.cam=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,0.1,260);
+  G.cam=new THREE.PerspectiveCamera(62,innerWidth/Math.max(1,innerHeight),0.1,260);
   G.cam.position.set(0,G.EYE,4); G.cam.rotation.order='YXZ';
+  G.calibrateViewport();
   G.ren=new THREE.WebGLRenderer({antialias:!G.isMobile});
   G.ren.setSize(innerWidth,innerHeight); G.ren.setPixelRatio(Math.min(devicePixelRatio,2));
   G.ren.shadowMap.enabled=true; G.ren.shadowMap.type=THREE.PCFSoftShadowMap;
@@ -1085,6 +1100,10 @@ function updateBedroom(){
   if(ud.lampLight)ud.lampLight.intensity=(0.72+Math.sin(t)*0.12+Math.sin(t*2.3)*0.08)*dim;
   if(ud.candleLight)ud.candleLight.intensity=(0.4+Math.sin(t*1.5+1)*0.1)*dim;
   if(ud.coinGlow)ud.coinGlow.intensity=(0.6+Math.sin(t*0.5)*0.2)*dim;
+  if(ud.bedPlayerLight){
+    ud.bedPlayerLight.position.copy(G.cam.position);
+    ud.bedPlayerLight.intensity = G.hasLantern ? (G.isMobile ? 1.15 : 0.9) * dim : 0;
+  }
   if(ud.dustMotes){
     var p=ud.dustMotes.geometry.attributes.position.array;
     for(var i=0;i<p.length;i+=3){p[i+1]+=Math.sin(t*0.05+i)*0.0012;}
@@ -1108,14 +1127,17 @@ function updateTown(dt){
   }
 
   // Sync Held 3D Gasera Rig to Camera
+  var flare = G.lanternBoost > 0 ? 1 : 0;
   if (ud.lanternRig) {
     ud.lanternRig.position.copy(G.cam.position);
     ud.lanternRig.quaternion.copy(G.cam.quaternion);
 
-    var flare = G.lanternBoost > 0 ? 1 : 0;
     if (ud.lanternHand) {
-      var tx = flare ? 0.18 : 0.32;
-      var ty = (flare ? -0.14 : -0.28) + (G.walking ? Math.sin(G.bobT)*0.015 : Math.sin(t*0.2)*0.006);
+      var baseX = G._lanternBaseX || 0.31;
+      var flareX = G._lanternFlareX || 0.17;
+      var baseY = G._lanternBaseY || -0.28;
+      var tx = flare ? flareX : baseX;
+      var ty = (flare ? (baseY + 0.13) : baseY) + (G.walking ? Math.sin(G.bobT)*0.015 : Math.sin(t*0.2)*0.006);
       var tz = flare ? -0.42 : -0.48;
       ud.lanternHand.position.x += (tx - ud.lanternHand.position.x)*0.14;
       ud.lanternHand.position.y += (ty - ud.lanternHand.position.y)*0.14;
@@ -1123,18 +1145,24 @@ function updateTown(dt){
     }
     var flick = 1 + Math.sin(t*0.8)*0.06 + Math.sin(t*2.1)*0.04;
     if (ud.lanternPoint) {
-      var basePt = G.isMobile ? 1.95 : 1.5;
-      ud.lanternPoint.intensity = (flare ? basePt*1.65 : basePt) * flick * dim;
-      ud.lanternPoint.distance = flare ? 28 : 20;
+      var basePt = G.isMobile ? 2.2 : 1.75;
+      ud.lanternPoint.intensity = (flare ? basePt*1.55 : basePt) * flick * dim;
+      ud.lanternPoint.distance = flare ? 25 : (G.isMobile ? 16 : 14);
     }
     if (ud.lanternSpot) {
-      var baseSp = G.isMobile ? 2.7 : 2.1;
-      ud.lanternSpot.intensity = (flare ? baseSp*1.7 : baseSp) * flick * dim;
-      ud.lanternSpot.distance = flare ? 48 : 34;
+      var baseSp = G.isMobile ? 3.2 : 2.5;
+      ud.lanternSpot.intensity = (flare ? baseSp*1.6 : baseSp) * flick * dim;
+      ud.lanternSpot.distance = flare ? 42 : (G.isMobile ? 28 : 25);
     }
     if (ud.lanternHalo) {
       ud.lanternHalo.material.opacity = (flare ? 0.85 : 0.55) * dim;
     }
+  }
+
+  // Smoothly push back fog when Gasera flare is active
+  if (G.sceneTown.fog && typeof ud.baseFogDensity === 'number') {
+    var targetFog = flare ? ud.baseFogDensity * 0.72 : ud.baseFogDensity;
+    G.sceneTown.fog.density += (targetFog - G.sceneTown.fog.density) * 0.12;
   }
 
   // Dynamic 6-PointLight Pool: snap to 6 nearest streetlamps/landmarks/shrines
@@ -1154,10 +1182,11 @@ function updateTown(dt){
       var lt = ud.lightPool[p];
       if (p < ranked.length) {
         var r = ranked[p].a;
+        var sp = r.sputter ? (Math.sin(t * 3.7) > -0.65 ? 0.85 : 0.18) : 1.0;
         lt.position.set(r.x, r.y, r.z);
         lt.color.setHex(r.color);
         lt.distance = r.distance;
-        lt.intensity = r.intensity * (0.88 + Math.sin(t*0.6 + r.seed)*0.12) * dim;
+        lt.intensity = r.intensity * (0.88 + Math.sin(t*0.6 + r.seed)*0.12) * sp * dim;
       } else {
         lt.intensity = 0;
       }
@@ -1376,7 +1405,8 @@ function bind(){
     G.pitch=Math.max(-1.2,Math.min(1,G.pitch)); G.dx=e.clientX; G.dy=e.clientY;
   });
   window.addEventListener('mouseup',function(){G.drag=false;if(G.ren)G.ren.domElement.style.cursor='';});
-  window.addEventListener('resize',function(){if(!G.isMobile){G.cam.aspect=innerWidth/innerHeight;G.cam.updateProjectionMatrix();G.ren.setSize(innerWidth,innerHeight);}});
+  window.addEventListener('resize',function(){if(!G.isMobile){G.calibrateViewport();G.ren.setSize(innerWidth,innerHeight);}});
+  window.addEventListener('orientationchange',function(){setTimeout(function(){G.calibrateViewport();if(!G.isMobile&&G.ren)G.ren.setSize(innerWidth,innerHeight);},120);});
 
   if(G.btnHeads()) G.btnHeads().addEventListener('click',function(){if(G.battleActive)makeChoice('heads');});
   if(G.btnTails()) G.btnTails().addEventListener('click',function(){if(G.battleActive)makeChoice('tails');});

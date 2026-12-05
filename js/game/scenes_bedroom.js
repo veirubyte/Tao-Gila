@@ -314,12 +314,18 @@
     });
 
     // === LIGHTING ===
-    sc.add(new THREE.HemisphereLight(0x28364a, 0x120c08, G.isMobile ? 0.52 : 0.36));
-    var key=new THREE.DirectionalLight(0x445577, G.isMobile ? 0.45 : 0.35);
+    sc.add(new THREE.HemisphereLight(0x222f42, 0x0b0705, G.isMobile ? 0.22 : 0.15));
+    var key=new THREE.DirectionalLight(0x3a4a68, G.isMobile ? 0.25 : 0.18);
     key.position.set(-3,5,2); key.castShadow=true;
     key.shadow.mapSize.set(G.isMobile?512:1024, G.isMobile?512:1024); key.shadow.camera.near=0.5; key.shadow.camera.far=15;
     key.shadow.camera.left=-6; key.shadow.camera.right=6; key.shadow.camera.top=6; key.shadow.camera.bottom=-6;
     key.shadow.bias=-0.001; sc.add(key);
+
+    // Player Gasera light inside bedroom (activates once picked up from table)
+    var bedPlayerLight = new THREE.PointLight(0xffaa44, 0, 9, 1.5);
+    bedPlayerLight.position.set(0, G.EYE, 0);
+    sc.add(bedPlayerLight);
+    sc.userData.bedPlayerLight = bedPlayerLight;
 
     sc.traverse(function(c){
       if(c.isMesh && c.material && !c.material.transparent && c !== beam){

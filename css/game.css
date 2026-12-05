@@ -523,10 +523,10 @@ body.is-mobile #mobile-action-buttons { display: block; }
   right: calc(64px + env(safe-area-inset-right, 0px));
   width: 44px; height: 44px; font-size: 17px;
 }
-/* Gasera Flare (F) — bottom-right above Interact */
+/* Gasera Flare (F) — bottom-right beside Interact, clear of context hint */
 .mob-btn-gasera {
-  bottom: calc(102px + env(safe-area-inset-bottom, 0px));
-  right: calc(28px + env(safe-area-inset-right, 0px));
+  bottom: calc(34px + env(safe-area-inset-bottom, 0px));
+  right: calc(92px + env(safe-area-inset-right, 0px));
   width: 48px; height: 48px; font-size: 18px;
 }
 /* Flee (ESC in battle) — bottom-left above joystick */
@@ -560,72 +560,77 @@ body.is-mobile #hud-compass { top:calc(28px + env(safe-area-inset-top, 0px)); wi
 body.is-mobile .hint-sm-inline { display:none; }
 body.is-mobile #monster-area { top: calc(3% + env(safe-area-inset-top, 0px)); }
 body.is-mobile #monster-frame {
-  width: clamp(120px, 34vw, 190px);
-  height: clamp(120px, 34vw, 190px);
+  width: clamp(108px, 29vw, 165px);
+  height: clamp(108px, 29vw, 165px);
 }
 body.is-mobile #monster-name {
   font-size: clamp(1.2rem, 5vw, 1.9rem);
   letter-spacing: 1px;
 }
 body.is-mobile #battle-dialogue {
-  bottom: calc(25% + env(safe-area-inset-bottom, 0px));
+  bottom: calc(21% + env(safe-area-inset-bottom, 0px));
   width: 92%;
   max-width: none;
+  max-height: 15dvh;
+  overflow-y: auto;
   font-size: clamp(0.78rem, 2.4vw, 0.96rem);
   padding: 9px 12px;
   min-height: 44px;
 }
 body.is-mobile #battle-tactics {
-  bottom: calc(14% + env(safe-area-inset-bottom, 0px));
-  gap: 6px;
+  bottom: calc(13% + env(safe-area-inset-bottom, 0px));
+  gap: 5px;
+  flex-wrap: nowrap;
 }
 body.is-mobile .tactic-btn {
-  padding: 7px 10px;
-  font-size: 10px;
+  padding: 5px 8px;
+  font-size: 9.5px;
+  min-height: 32px;
+  white-space: nowrap;
 }
 body.is-mobile #battle-choices {
   bottom: calc(3% + env(safe-area-inset-bottom, 0px));
   gap: 12px;
 }
 body.is-mobile .choice-btn {
-  padding: 14px 18px;
+  padding: 12px 18px;
   font-size: 13px;
   min-width: 100px;
-  min-height: 48px;
+  min-height: 46px;
 }
 body.is-mobile .ck { display: none; }
 body.is-mobile #battle-result { font-size: 1.8rem; }
 body.is-mobile #battle-coin-wrap {
-  width: 160px !important;
-  height: 160px !important;
-  top: 50% !important;
+  width: 132px !important;
+  height: 132px !important;
+  top: 44% !important;
   transform: translate(-50%, -50%) !important;
 }
 
-/* Store UI — compact */
+/* Store UI — compact 2-column grid */
 body.is-mobile #store-npc-portrait {
   height: 55vh;
   height: 55dvh;
 }
 body.is-mobile #store-dialogue {
-  bottom: calc(39% + env(safe-area-inset-bottom, 0px));
+  bottom: calc(27% + env(safe-area-inset-bottom, 0px));
   width: 92%;
   max-width: none;
   font-size: clamp(0.72rem, 2.4vw, 0.9rem);
   padding: 9px 12px;
 }
 body.is-mobile #store-menu {
-  bottom: calc(2% + env(safe-area-inset-bottom, 0px));
+  bottom: calc(3% + env(safe-area-inset-bottom, 0px));
   width: 94%;
-  max-width: 380px;
-  grid-template-columns: 1fr;
+  max-width: 420px;
+  grid-template-columns: 1fr 1fr;
   gap: 6px;
 }
 body.is-mobile .store-btn {
   min-width: unset;
   width: 100%;
-  font-size: 0.76rem;
-  padding: 9px 12px;
+  font-size: 0.72rem;
+  padding: 8px 10px;
   min-height: 40px;
 }
 

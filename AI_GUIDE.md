@@ -243,15 +243,12 @@ game.html (Main Game)
 19. Palayok (clay pot)
 20. Candle cluster + cobwebs + wall cracks
 
-### Town (scenes_town.js) — Key Elements
-- Ground plane (dark earth) + road strip
-- Moon (SphereGeometry, MeshBasicMaterial)
-- 7 buildings (box geometry walls, angled roof planes, doors, window glows)
-- The Stick Mansion: walls made of vertical cylinders instead of boxes
-- 6 road lamp posts with flickering PointLights
-- 20 trees (cylinder trunk + sphere crown)
-- 150 floating ember particles (animated Points)
-- Building name signs (canvas texture on planes above doors)
+### Town (scenes_town.js) — Key Elements & Dark Lighting Calibration
+- Pitch-dark night sky/fog baseline (`0x010204`, `FogExp2` density `0.052` desktop / `0.046` mobile), low ambient hemisphere (`0.09` desktop / `0.13` mobile), and faint moon (`0.10` desktop / `0.14` mobile)
+- Non-linear barangay road network (Central Spine + West Bamboo Loop + East Chapel/Creek Loop) with high-contrast earthy brown road albedo so paths stay dark outside the *Gasera* yet readable inside the beam
+- **90% streetlight reduction**: 2 remaining lit streetlamps (Central Plaza Signpost + dying sputtering Northern Crossroads lamp) and 10 unlit dead wooden utility poles
+- First-person held 3D *Gasera* PointLight + SpotLight rig (`[F]` / `🏮` flare pushes back fog and illuminates the road), calibrated across desktop, portrait mobile (`fov <= 84°`, safe lower-right offsets), and landscape mobile via `G.calibrateViewport()`
+- Dynamic 6-PointLight pool snapping to nearest active landmarks, 26 sparse *Alitaptap* fireflies, 7 *Talaarawan* lore crates, 4 candle shrines, and 4 Stick Mansion ritual braziers
 
 ### Battle Room (in scenes_town.js)
 - Simple dark box room (10×10×6)
@@ -340,7 +337,7 @@ The Diwata is the **final boss**. She has:
 - [x] **3D Engine Core** (engine.js) — State machine, `localStorage` checkpoints (`taoGilaSave_v2`), Web Audio synthesis (jumpscare, heartbeat, thunder, baby cry, lantern, shrine, crickets), procedural textures (`woodTex`, `sawaliTex`, `plasterTex`, `yeroTex`, `barkTex`, `glowTex`)
 - [x] **Bedroom Scene** (scenes_bedroom.js) — Sawali walls, volumetric moonlight shaft + dust motes, hidden window scare figure, *Gasera* + Coin + Map acquisition
 - [x] **Non-Linear Barangay Town** (scenes_town.js) — Central Plaza (wishing well & 4-way signpost), West Bamboo Grove, East Chapel & Graveyard, NW Barrio School (creaking swing), NE Creek & Giant Balete Tree, 4 Mansion Ritual Braziers, 7 *Talaarawan* Lore Pages, 4 Candle Shrines
-- [x] **Lighting & Mobile Visibility** — Moonlit slate sky/fog (`0x05090e`), camera-synced held 3D *Gasera* PointLight + SpotLight rig (`[F]` flare), volumetric lamp cones + halos, and a mobile-safe 6-PointLight dynamic pool
+- [x] **Dark Atmosphere & Mobile Calibration** — Restored pitch-dark night baseline (`0x010204`), cut streetlamps by ~90% (18 → 2 sparse working lamps + 10 unlit dead utility poles), added bedroom *Gasera* pickup light, and calibrated `G.isMobile` startup detection, portrait/landscape FOV + held *Gasera* frustum framing (`calibrateViewport`), and mobile battle/store/Gasera touch layouts
 - [x] **Horror Director** (horror_director.js) — Anticipation-dipped lunge/peek jumpscares with SVG claw marks, bedroom door scare, zone approach scares, 3D fog stalkers, lightning & thunder, low-HP heartbeat
 - [x] **Tactical Battle System** (game_logic.js) — 3D coin flip, `[W]` Soul Wager (2×), `[3]` Blessed Salt, `[4]` Tabako, creature-specific dodge curses (scramble, skull decoy, blood drain, Balete smoke), Diwata Phase 2 Blood Eclipse
 - [x] **Revisitable Sari-Sari Store** — Aling Nena stays open; buy Healing Water, Asin at Bawang, Tabako, Anting-Anting Charm, or ask barangay lore

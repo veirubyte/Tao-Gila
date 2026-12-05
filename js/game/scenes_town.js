@@ -5,18 +5,20 @@
   /* ======== TOWN ======== */
   G.buildTown = function(){
     var sc = new THREE.Scene();
-    sc.background = new THREE.Color(0x05090e);
-    sc.fog = new THREE.FogExp2(0x05090e, G.isMobile ? 0.023 : 0.028);
+    var baseBgHex = 0x010204;
+    var baseFogDensity = G.isMobile ? 0.046 : 0.052;
+    sc.background = new THREE.Color(baseBgHex);
+    sc.fog = new THREE.FogExp2(baseBgHex, baseFogDensity);
     G.sceneTown = sc;
 
     // 1. Sky Dome + Horizon Mountains + Moon
     var skyC = document.createElement('canvas'); skyC.width = 512; skyC.height = 256;
     var skx = skyC.getContext('2d');
     var skg = skx.createLinearGradient(0, 0, 0, 256);
-    skg.addColorStop(0, '#040812'); skg.addColorStop(0.55, '#09111d'); skg.addColorStop(1, '#05080d');
+    skg.addColorStop(0, '#010204'); skg.addColorStop(0.55, '#02050a'); skg.addColorStop(1, '#010204');
     skx.fillStyle = skg; skx.fillRect(0, 0, 512, 256);
     for (var si = 0; si < 180; si++) {
-      skx.fillStyle = 'rgba(220,235,255,' + (0.15 + Math.random()*0.55) + ')';
+      skx.fillStyle = 'rgba(200,220,255,' + (0.08 + Math.random()*0.25) + ')';
       skx.fillRect(Math.random()*512, Math.random()*140, 1.3, 1.3);
     }
     var skyTex = new THREE.CanvasTexture(skyC);
@@ -28,7 +30,7 @@
     sc.add(skyDome);
 
     // Distant jagged mountain silhouettes around horizon
-    var mtM = new THREE.MeshBasicMaterial({color:0x04070c, side:THREE.DoubleSide});
+    var mtM = new THREE.MeshBasicMaterial({color:0x010102, side:THREE.DoubleSide});
     for (var mi = 0; mi < 24; mi++) {
       var ang = (mi / 24) * Math.PI * 2;
       var rad = 148 + Math.random()*15;
@@ -38,14 +40,14 @@
       sc.add(mt);
     }
 
-    // Luminous Moon + Cloud Halo
-    var moon = new THREE.Mesh(new THREE.SphereGeometry(4.5, 20, 20), new THREE.MeshBasicMaterial({color:0xdce8ff, fog:false}));
+    // Muted Moon + Faint Halo
+    var moon = new THREE.Mesh(new THREE.SphereGeometry(4.5, 20, 20), new THREE.MeshBasicMaterial({color:0x8899aa, fog:false}));
     moon.position.set(28, 56, -135); sc.add(moon);
     var moonHalo = new THREE.Sprite(new THREE.SpriteMaterial({
-      map:G.glowTex(), color:0x6688bb, transparent:true, opacity:0.42,
+      map:G.glowTex(), color:0x445577, transparent:true, opacity:0.16,
       blending:THREE.AdditiveBlending, depthWrite:false, fog:false
     }));
-    moonHalo.scale.set(34, 34, 1); moonHalo.position.copy(moon.position); sc.add(moonHalo);
+    moonHalo.scale.set(22, 22, 1); moonHalo.position.copy(moon.position); sc.add(moonHalo);
 
     // 2. Ground with Painted Non-Linear Road Network, Plaza Cobbles & Creek
     var cSize = G.isMobile ? 1024 : 2048;
@@ -57,35 +59,35 @@
     }
     var scScale = cSize / 1024;
 
-    // Base dark earthy grass/soil
-    gCtx.fillStyle = '#0c0d09';
+    // Pitch-dark off-road earth + warm brown road contrast under Gasera beam
+    gCtx.fillStyle = '#060705';
     gCtx.fillRect(0, 0, cSize, cSize);
     for (var gr = 0; gr < 1400; gr++) {
-      gCtx.fillStyle = Math.random() > 0.5 ? 'rgba(24,28,16,0.35)' : 'rgba(18,14,10,0.4)';
+      gCtx.fillStyle = Math.random() > 0.5 ? 'rgba(14,16,10,0.35)' : 'rgba(10,8,6,0.4)';
       gCtx.fillRect(Math.random()*cSize, Math.random()*cSize, (4+Math.random()*10)*scScale, (4+Math.random()*10)*scScale);
     }
 
     // Paint NE Creek ribbon (passes near Fisherman's Shack)
     gCtx.save();
     gCtx.lineCap = 'round'; gCtx.lineJoin = 'round';
-    gCtx.strokeStyle = '#08131d'; gCtx.lineWidth = 44 * scScale;
+    gCtx.strokeStyle = '#060f18'; gCtx.lineWidth = 44 * scScale;
     gCtx.beginPath();
     var cPts = [{x:18,z:-126},{x:28,z:-108},{x:33,z:-92},{x:50,z:-82},{x:78,z:-76}];
     var cp0 = wToC(cPts[0].x, cPts[0].z); gCtx.moveTo(cp0.cx, cp0.cy);
     for (var ci = 1; ci < cPts.length; ci++) { var cpi = wToC(cPts[ci].x, cPts[ci].z); gCtx.lineTo(cpi.cx, cpi.cy); }
     gCtx.stroke();
-    gCtx.strokeStyle = 'rgba(35,62,88,0.45)'; gCtx.lineWidth = 22 * scScale;
+    gCtx.strokeStyle = 'rgba(28,50,72,0.42)'; gCtx.lineWidth = 22 * scScale;
     gCtx.stroke();
     gCtx.restore();
 
-    // Paint all road paths
+    // Paint all road paths (warm brown contrast for Gasera beam, dark outside light range)
     gCtx.lineCap = 'round'; gCtx.lineJoin = 'round';
     if (G.ROAD_PATHS) {
       G.ROAD_PATHS.forEach(function(path){
         [
-          {w: 36*scScale, col: 'rgba(26, 20, 14, 0.7)'},
-          {w: 22*scScale, col: 'rgba(36, 27, 18, 0.85)'},
-          {w: 10*scScale, col: 'rgba(46, 35, 23, 0.65)'}
+          {w: 36*scScale, col: 'rgba(34, 25, 16, 0.82)'},
+          {w: 22*scScale, col: 'rgba(48, 35, 22, 0.88)'},
+          {w: 10*scScale, col: 'rgba(62, 46, 30, 0.70)'}
         ].forEach(function(pass){
           gCtx.strokeStyle = pass.col;
           gCtx.lineWidth = pass.w;
@@ -103,7 +105,7 @@
 
     // Paint Central Plaza stone circle at (0, -25)
     var plC = wToC(0, -25);
-    gCtx.fillStyle = 'rgba(45, 38, 30, 0.9)';
+    gCtx.fillStyle = 'rgba(52, 42, 32, 0.9)';
     gCtx.beginPath(); gCtx.arc(plC.cx, plC.cy, 44 * scScale, 0, Math.PI * 2); gCtx.fill();
     gCtx.strokeStyle = 'rgba(22, 16, 12, 0.8)'; gCtx.lineWidth = 3 * scScale; gCtx.stroke();
 
@@ -188,10 +190,10 @@
       sc.add(poolLt);
       sc.userData.lightPool.push(poolLt);
     }
-    function registerLightAnchor(x, y, z, color, intensity, distance, kind, refId) {
+    function registerLightAnchor(x, y, z, color, intensity, distance, kind, refId, sputter) {
       sc.userData.lightAnchors.push({
         x:x, y:y, z:z, color:color, intensity:intensity, distance:distance,
-        seed:Math.random()*20, kind:kind||'lamp', id:refId||null
+        seed:Math.random()*20, kind:kind||'lamp', id:refId||null, sputter:!!sputter
       });
     }
 
@@ -317,8 +319,8 @@
         for (var cx=-1.4; cx<=1.4; cx+=0.38) {
           g.add(mk(new THREE.PlaneGeometry(0.15, 0.25), new THREE.MeshBasicMaterial({color:chiColors[Math.floor(Math.random()*chiColors.length)], side:THREE.DoubleSide}), [cx, h-0.62, b.d/2+1.2]));
         }
-        var sHalo = new THREE.Sprite(new THREE.SpriteMaterial({map:G.glowTex(), color:0xffaa44, transparent:true, opacity:0.65, blending:THREE.AdditiveBlending, depthWrite:false}));
-        sHalo.scale.set(4.5, 4.5, 1); sHalo.position.set(0, parts.wy+0.4, b.d/2+1.1); g.add(sHalo);
+        var sHalo = new THREE.Sprite(new THREE.SpriteMaterial({map:G.glowTex(), color:0xffaa44, transparent:true, opacity:0.45, blending:THREE.AdditiveBlending, depthWrite:false}));
+        sHalo.scale.set(3.0, 3.0, 1); sHalo.position.set(0, parts.wy+0.4, b.d/2+1.1); g.add(sHalo);
       }
 
       if (b.id === 'manananggal') {
@@ -328,8 +330,8 @@
         crossG.add(mk(new THREE.BoxGeometry(0.9, 0.12, 0.12), cMat, [0,0.25,0]));
         crossG.position.set(0, h + b.d/2 + 0.3, 0);
         g.add(crossG);
-        var crHalo = new THREE.Sprite(new THREE.SpriteMaterial({map:G.glowTex(), color:0xffcc66, transparent:true, opacity:0.5, blending:THREE.AdditiveBlending, depthWrite:false}));
-        crHalo.scale.set(3.8, 3.8, 1); crHalo.position.copy(crossG.position); g.add(crHalo);
+        var crHalo = new THREE.Sprite(new THREE.SpriteMaterial({map:G.glowTex(), color:0xffcc66, transparent:true, opacity:0.4, blending:THREE.AdditiveBlending, depthWrite:false}));
+        crHalo.scale.set(2.8, 2.8, 1); crHalo.position.copy(crossG.position); g.add(crHalo);
       }
 
       // Colonial-styled Name Sign (NO sans-serif!)
@@ -366,12 +368,12 @@
         doorPos = new THREE.Vector3(b.x, G.EYE, b.z + b.d/2 + 1.4);
       }
 
-      // Register dynamic point light anchor near building front
+      // Register localized dynamic point light anchor near building front
       if (b.type === 'store') {
-        registerLightAnchor(doorPos.x, 2.8, doorPos.z, 0xffaa44, 1.5, 22, 'store');
+        registerLightAnchor(doorPos.x, 2.8, doorPos.z, 0xffaa44, 1.15, 14, 'store');
       } else if (b.type === 'monster' || b.type === 'boss') {
         var mon = G.MON[b.monster || 'diwata'];
-        registerLightAnchor(doorPos.x, 2.8, doorPos.z, mon ? mon.color : 0x8b1a00, 1.25, 18, 'bldg');
+        registerLightAnchor(doorPos.x, 2.8, doorPos.z, mon ? mon.color : 0x8b1a00, 0.85, 11, 'bldg');
       }
 
       sc.add(g);
@@ -412,35 +414,30 @@
     postG.position.set(-4.2, 0, -17.5);
     sc.add(postG);
 
-    // 6. Streetlamps Along All Branching Roads (emissive + volumetric cone + glow halo + dynamic light anchor!)
+    // 6. Streetlamps (90% reduction: 18 -> 2 sparse working lamps + 10 unlit dead utility poles)
     var pM = new THREE.MeshStandardMaterial({map:wt(128,128,'22160c'), roughness:0.95});
     var ironM = new THREE.MeshStandardMaterial({color:0x1e1e1e, metalness:0.75, roughness:0.5});
-    var coneGeo = new THREE.ConeGeometry(3.8, 5.0, 14, 1, true);
+    var coneGeo = new THREE.ConeGeometry(3.2, 4.8, 14, 1, true);
     var coneMat = new THREE.MeshBasicMaterial({
-      color:0xffaa44, transparent:true, opacity:0.065,
+      color:0xffaa44, transparent:true, opacity:0.045,
       blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide
     });
     var lampSpots = [
-      // Spine
-      {x:-2.8, z:10}, {x:2.8, z:-4}, {x:-5.5, z:-20}, {x:5.5, z:-29},
-      {x:-2.8, z:-48}, {x:2.8, z:-68}, {x:-3.2, z:-95}, {x:3.2, z:-114},
-      // West Loop
-      {x:-16, z:-24}, {x:-31, z:-30}, {x:-46, z:-48}, {x:-42, z:-74}, {x:-24, z:-82},
-      // East Loop
-      {x:14, z:-22}, {x:28, z:-36}, {x:40, z:-56}, {x:47, z:-78}, {x:25, z:-85}
+      {x: -3.8, z: -20, sputter: false, intensity: G.isMobile ? 1.35 : 1.1, dist: 16}, // Central Plaza Signpost
+      {x:  2.8, z: -78, sputter: true,  intensity: G.isMobile ? 0.95 : 0.8, dist: 13}  // Dying Northern Crossroads bulb
     ];
     sc.userData.lampGlows = [];
     lampSpots.forEach(function(lp){
       var lg = new THREE.Group();
       lg.add(mk(new THREE.CylinderGeometry(0.08, 0.13, 5.2, 6), pM, [0, 2.6, 0]));
       lg.add(mk(new THREE.BoxGeometry(0.9, 0.08, 0.08), ironM, [0.35, 4.95, 0]));
-      var bulb = mk(new THREE.SphereGeometry(0.14, 10, 10), new THREE.MeshBasicMaterial({color:0xffcc66}), [0.75, 4.82, 0]);
+      var bulb = mk(new THREE.SphereGeometry(0.13, 10, 10), new THREE.MeshBasicMaterial({color:0xffcc66}), [0.75, 4.82, 0]);
       lg.add(bulb);
       var halo = new THREE.Sprite(new THREE.SpriteMaterial({
-        map:G.glowTex(), color:0xffaa44, transparent:true, opacity:0.65,
+        map:G.glowTex(), color:0xffaa44, transparent:true, opacity:0.5,
         blending:THREE.AdditiveBlending, depthWrite:false
       }));
-      halo.scale.set(2.8, 2.8, 1); halo.position.set(0.75, 4.82, 0); lg.add(halo);
+      halo.scale.set(2.2, 2.2, 1); halo.position.set(0.75, 4.82, 0); lg.add(halo);
       var cone = new THREE.Mesh(coneGeo, coneMat);
       cone.position.set(0.75, 2.35, 0); lg.add(cone);
       lg.position.set(lp.x, 0, lp.z);
@@ -448,8 +445,22 @@
       sc.add(lg);
 
       var worldBulbX = lp.x + (lp.x > 0 ? -0.75 : 0.75);
-      registerLightAnchor(worldBulbX, 4.6, lp.z, 0xffaa44, G.isMobile ? 1.55 : 1.25, 22, 'lamp');
+      registerLightAnchor(worldBulbX, 4.6, lp.z, 0xffaa44, lp.intensity, lp.dist, 'lamp', null, lp.sputter);
       sc.userData.lampGlows.push(halo);
+    });
+
+    // Dead unlit wooden utility poles (silhouettes caught in Gasera beam)
+    var deadPoleSpots = [
+      {x:-2.8, z:8}, {x:-24, z:-29}, {x:-45, z:-52}, {x:-40, z:-78}, {x:-18, z:-83},
+      {x:26, z:-35}, {x:43, z:-54}, {x:45, z:-80}, {x:22, z:-87}, {x:-3.0, z:-108}
+    ];
+    deadPoleSpots.forEach(function(dp){
+      var dg = new THREE.Group();
+      dg.add(mk(new THREE.CylinderGeometry(0.08, 0.13, 5.2, 6), pM, [0, 2.6, 0]));
+      dg.add(mk(new THREE.BoxGeometry(1.1, 0.08, 0.08), pM, [0, 4.9, 0]));
+      dg.position.set(dp.x, 0, dp.z);
+      dg.rotation.z = (Math.random()-0.5)*0.06;
+      sc.add(dg);
     });
 
     // 7. District Landmarks
@@ -620,7 +631,7 @@
       sg.position.set(sh.x, 0, sh.z);
       sc.add(sg);
       sc.userData.shrineMeshes[sh.id] = {grp:sg, halo:sHalo};
-      registerLightAnchor(sh.x, 1.4, sh.z, 0xffaa44, 0.9, 12, 'shrine', sh.id);
+      registerLightAnchor(sh.x, 1.4, sh.z, 0xffaa44, 0.7, 9, 'shrine', sh.id);
     });
 
     // 11. 3D Stalker Pool (used by Horror Director)
@@ -638,23 +649,27 @@
       sc.userData.stalkers.push(stG);
     }
 
-    // 12. Golden Alitaptap (Fireflies) & Mist Particles
+    // 12. Sparse Golden Alitaptap (Fireflies)
     var fGeo = new THREE.BufferGeometry(); var fPos = [];
-    for (var fi = 0; fi < 75; fi++) {
+    for (var fi = 0; fi < 26; fi++) {
       fPos.push((Math.random()-0.5)*110, 0.5 + Math.random()*3.5, 22 - Math.random()*165);
     }
     fGeo.setAttribute('position', new THREE.Float32BufferAttribute(fPos, 3));
     var fireflies = new THREE.Points(fGeo, new THREE.PointsMaterial({
-      color:0xffcc44, size:0.18, transparent:true, opacity:0.65,
+      color:0xffcc44, size:0.14, transparent:true, opacity:0.32,
       blending:THREE.AdditiveBlending, depthWrite:false
     }));
     sc.add(fireflies); sc.userData.embers = fireflies;
 
-    // 13. Atmospheric Lighting & First-Person Held 3D Gasera Rig
-    sc.add(new THREE.HemisphereLight(0x28405a, 0x110b07, G.isMobile ? 0.74 : 0.54));
-    var mL = new THREE.DirectionalLight(0x557799, G.isMobile ? 0.72 : 0.54);
+    // 13. Dark Night Baseline & First-Person Held 3D Gasera Rig (Primary Illumination)
+    sc.add(new THREE.HemisphereLight(0x101824, 0x040302, G.isMobile ? 0.13 : 0.09));
+    var baseMoonInt = G.isMobile ? 0.14 : 0.10;
+    var mL = new THREE.DirectionalLight(0x3b5068, baseMoonInt);
     mL.position.set(25, 45, -35); sc.add(mL);
     sc.userData.moonLight = mL;
+    sc.userData.baseMoonIntensity = baseMoonInt;
+    sc.userData.baseFogDensity = baseFogDensity;
+    sc.userData.baseBgHex = baseBgHex;
 
     // Held Gasera Rig (lives in sceneTown, synced to camera position + quaternion)
     var lanternRig = new THREE.Group();
@@ -670,17 +685,17 @@
       blending:THREE.AdditiveBlending, depthWrite:false
     }));
     lHalo.scale.set(0.35, 0.35, 1); lHalo.position.set(0, 0.08, 0); lanternHand.add(lHalo);
-    lanternHand.position.set(0.32, -0.28, -0.48);
+    lanternHand.position.set(0.31, -0.28, -0.48);
     lanternRig.add(lanternHand);
 
-    var lanternPoint = new THREE.PointLight(0xffaa44, G.isMobile ? 1.95 : 1.5, 20, 1.35);
-    lanternPoint.position.set(0.2, -0.1, -0.45);
+    var lanternPoint = new THREE.PointLight(0xffa83b, G.isMobile ? 2.2 : 1.75, G.isMobile ? 16 : 14, 1.45);
+    lanternPoint.position.set(0.18, -0.1, -0.45);
     lanternRig.add(lanternPoint);
 
-    var lanternSpot = new THREE.SpotLight(0xffcb7a, G.isMobile ? 2.7 : 2.1, 34, Math.PI/2.6, 0.72, 1.2);
-    lanternSpot.position.set(0.15, -0.1, -0.35);
+    var lanternSpot = new THREE.SpotLight(0xffc670, G.isMobile ? 3.2 : 2.5, G.isMobile ? 28 : 25, G.isMobile ? Math.PI/2.25 : Math.PI/2.55, 0.82, 1.25);
+    lanternSpot.position.set(0.12, -0.1, -0.35);
     var lanternTarget = new THREE.Object3D();
-    lanternTarget.position.set(0, -0.25, -12);
+    lanternTarget.position.set(0, -0.22, -12);
     lanternRig.add(lanternTarget);
     lanternSpot.target = lanternTarget;
     lanternRig.add(lanternSpot);
