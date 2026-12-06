@@ -185,7 +185,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const proceedPrompt = document.getElementById('proceed-prompt');
     const flashOverlay = document.getElementById('flash');
     
-    let message = "Imagine if you wake up one day, on a very barren land... No memories. No name. Just the howling wind and unfamiliar creatures lurking in the shadows all around... Will you survive?";
+    let message = "OCT 31 • 11:58 PM — NO SIGNAL (SITIO TAO-GILA BOUNDARY)\n\nLola Ising's last voicemail is waiting...";
     let charIndex = 0;
     
     phoneContainer.addEventListener('click', (e) => {
@@ -277,12 +277,15 @@ document.addEventListener("DOMContentLoaded", () => {
                         // Hide name input
                         if (nameContainer) nameContainer.classList.add('hidden');
                         
-                        // Build the personalized message
-                        message = "October 31, 1995... Signal lost near Sitio Tao-Gila. Imagine waking up, " + name + ", in a barangay wiped from every map... No memory of how you arrived. Only howling wind, whispers in the bamboo, and ancient creatures starving in the dark. Will fate let you leave?";
+                        // Build the personalized voicemail from Lola Ising
+                        message = "OCT 31 • 11:58 PM — NO SIGNAL (SITIO TAO-GILA BOUNDARY)\n\nLast saved voice note — Lola Ising: '" + name + ", if this phone still lights up past the rusted marker, listen to me. Thirty years ago tonight, you were burning with fever in my arms. Four good neighbors stayed behind in the dark of Tao-Gila and paid the Diwata's price so you could breathe. Before I go... don't leave Teban, Clara, little Lukas, and Kanor rotting in that eclipse. Come home, apo...'";
                         
                         // Fade in screen content and start typing
                         setTimeout(() => {
-                            if (messageContainer) messageContainer.style.opacity = '1';
+                            if (messageContainer) {
+                                messageContainer.style.whiteSpace = 'pre-line';
+                                messageContainer.style.opacity = '1';
+                            }
                             playTypeSound();
                             setTimeout(typeMessage, 400);
                         }, 500);

@@ -278,6 +278,13 @@ function checkNear(){
       var d=Math.hypot(cam.position.x-sh.x, cam.position.z-sh.z);
       if(d<G.NEAR_PROP && d<nd){nd=d; nearestType='shrine'; nearestObj=sh;}
     });
+    // 4. Town Spirit NPCs
+    if (G.NPCS) {
+      G.NPCS.forEach(function(npc){
+        var d=Math.hypot(cam.position.x-npc.x, cam.position.z-npc.z);
+        if(d<G.NEAR_PROP && d<nd){nd=d; nearestType='npc'; nearestObj=npc;}
+      });
+    }
 
     if(nearestType==='bldg'){
       var b=nearestObj.data;
@@ -289,11 +296,11 @@ function checkNear(){
       else if(b.type==='boss') { canE=guardianKeys>=4; msg=canE?'[X] Enter '+b.name:'Locked — Need '+guardianKeys+'/4 Guardian Keys'; }
 
       if(nd < 0.7 && canE && !G.trans) {
-        G.nearBldgId = nearestObj.id; G.nearLoreId = null; G.nearShrineId = null;
+        G.nearBldgId = nearestObj.id; G.nearLoreId = null; G.nearShrineId = null; G.nearNpcId = null;
         enterBuilding();
         return;
       }
-      G.nearBldgId = nearestObj.id; G.nearLoreId = null; G.nearShrineId = null;
+      G.nearBldgId = nearestObj.id; G.nearLoreId = null; G.nearShrineId = null; G.nearNpcId = null;
       G.state = S.TOWN_NEAR;
       if(b.id !== 'home') {
         if(G.pBldgMsg() && G.pBldgMsg().textContent!==msg) G.pBldgMsg().textContent=msg;
@@ -302,19 +309,25 @@ function checkNear(){
         hide(G.pBldg());
       }
     } else if(nearestType==='lore'){
-      G.nearLoreId = nearestObj.id; G.nearBldgId = null; G.nearShrineId = null;
+      G.nearLoreId = nearestObj.id; G.nearBldgId = null; G.nearShrineId = null; G.nearNpcId = null;
       G.state = S.TOWN_NEAR;
       var lmsg = '[X] Read Torn Page: ' + nearestObj.title;
       if(G.pBldgMsg() && G.pBldgMsg().textContent!==lmsg) G.pBldgMsg().textContent=lmsg;
       show(G.pBldg());
     } else if(nearestType==='shrine'){
-      G.nearShrineId = nearestObj.id; G.nearBldgId = null; G.nearLoreId = null;
+      G.nearShrineId = nearestObj.id; G.nearBldgId = null; G.nearLoreId = null; G.nearNpcId = null;
       G.state = S.TOWN_NEAR;
       var smsg = '[X] Offer Prayer at ' + nearestObj.name + ' (+2 Pilak, +1 HP)';
       if(G.pBldgMsg() && G.pBldgMsg().textContent!==smsg) G.pBldgMsg().textContent=smsg;
       show(G.pBldg());
+    } else if(nearestType==='npc'){
+      G.nearNpcId = nearestObj.id; G.nearBldgId = null; G.nearLoreId = null; G.nearShrineId = null;
+      G.state = S.TOWN_NEAR;
+      var nmsg = '[X] Speak with ' + nearestObj.name;
+      if(G.pBldgMsg() && G.pBldgMsg().textContent!==nmsg) G.pBldgMsg().textContent=nmsg;
+      show(G.pBldg());
     } else {
-      if(G.state===S.TOWN_NEAR){G.state=S.TOWN_WALK;G.nearBldgId=null;G.nearLoreId=null;G.nearShrineId=null;hide(G.pBldg());}
+      if(G.state===S.TOWN_NEAR){G.state=S.TOWN_WALK;G.nearBldgId=null;G.nearLoreId=null;G.nearShrineId=null;G.nearNpcId=null;hide(G.pBldg());}
     }
   }
 }
@@ -326,8 +339,9 @@ function startDown(){
   G.camAnim.sp = G.cam.position.clone();
   G.camAnim.sy = G.yaw; G.camAnim.spitch = G.pitch;
   hide(G.pX());
-  G.notePaper().style.backgroundImage = 'url(assets/note_tattered.png)';
-  G.notePaper().style.backgroundSize = 'cover';
+  var paperCanvas = G.generateNotePaper(640, 440);
+  G.notePaper().style.backgroundImage = 'url(' + paperCanvas.toDataURL() + ')';
+  G.notePaper().style.backgroundSize = '100% 100%';
   G.notePaper().style.backgroundPosition = 'center';
 }
 function tickDown(){
@@ -353,7 +367,8 @@ function tickDown(){
       var n3d = G.sceneBed.userData.note3d;
       if(n3d) n3d.visible = false;
       G.state = G.S.TABLE;
-      G.noteText().textContent = "You are not dreaming. This is Tao-Gila — a barangay trapped between worlds. The creatures here feed on fear. Only the Barya ng Tadhana — the Coin of Fate — can banish them. Find the keys. Free this place. You are our last hope.";
+      G.noteText().style.whiteSpace = 'pre-line';
+      G.noteText().textContent = "Dear " + G.playerName + ",\n\nI could not leave this world without telling you who paid for your fevered breath on October 31, 1995. Mang Teban, Kapatid na Clara, little Lukas, and Mang Kanor gave their names to the Diwata ng Dilim so I could carry you past the flooded creek. Tonight that debt returns. Take the 1995 peso coin and Gasera—seek Aling Nena's lamp in the east for her map, and set them free.";
       show(G.noteDismiss());
       setTimeout(function(){
         G.fadeOv().classList.remove('active');
@@ -387,7 +402,7 @@ function pickupCoin(){
   if(G.sceneBed.userData.lampGroup){G.sceneBed.userData.lampGroup.visible = false;}
   G.hasCoin = true;
   G.hasLantern = true;
-  G.hasMap = true;
+  // Map is earned later from Aling Nena (not given for free at the start)
   G.showHUD();
   G.saveProgress();
   show(G.coinAcquiredUI());
@@ -514,7 +529,7 @@ function enterTown(){
   setTimeout(function(){
     syncWorldStateVisuals();
     G.curScene=G.sceneTown; G.cam.position.set(0,G.EYE,12.5); G.yaw=0; G.pitch=0;
-    G.state=S.TOWN_WALK; G.setAmbient(0.04); G.setTownAmbience(true);
+    G.state=S.TOWN_WALK; if(G.pSign())G.pSign().style.display='none'; G.setAmbient(0.04); G.setTownAmbience(true);
     G.updateHUD();
     toggleWhisper(true);
     hide(G.pX());
@@ -643,6 +658,65 @@ function useShrine(id){
   G.nearShrineId = null; G.state = S.TOWN_WALK;
 }
 
+function openNpcDialogue(id){
+  if (G.trans || !G.NPCS) return;
+  var npc = null;
+  for (var i = 0; i < G.NPCS.length; i++) {
+    if (G.NPCS[i].id === id) { npc = G.NPCS[i]; break; }
+  }
+  if (!npc) return;
+  if (G.npcsTalked.indexOf(id) < 0) { G.npcsTalked.push(id); G.saveProgress(); }
+
+  G._npcOpen = true;
+  G.state = S.LORE;
+  hide(G.pBldg());
+  G.updateHUD();
+  snd('click');
+
+  var gk = G.keysCollected.filter(function(k){ return k !== 'diwata'; }).length;
+  var line = '';
+  if (id === 'berto') {
+    if (!G.hasMap) {
+      line = "Psst... " + G.playerName + "? Is that Lola Ising's grandchild? Don't wander blind into the bamboo loops—follow the power lines east ([S] on your compass) to Aling Nena's glowing Sari-Sari lantern. She'll give you her hand-drawn map of Sitio Tao-Gila.";
+    } else if (gk < 4) {
+      line = "Good—you carry Aling Nena's parchment now. Four seals remain locked: Teban to the west, Clara at Lumang Kapilya east, poor Lukas in the northern school, and old Kanor under the Balete. Return here whenever you need a prayer shrine.";
+    } else {
+      line = "All four seals burn on the northern braziers, anak! Go north up the central road to the Stick Mansion—finish what began in October 1995.";
+    }
+  } else if (id === 'elena') {
+    if (G.monstersDefeated.indexOf('tiyanak') < 0) {
+      line = "Wait—please don't step into Seat Room 3 unprepared... Eight-year-old Lukas stayed behind on October 31, 1995 so Lola Ising could carry you out before the bridge washed away. Now the Tiyanak mimics his voice. If you hear crying, steel your heart and never touch the crimson skull tile!";
+    } else {
+      line = "The crying inside the classroom finally stopped... Thank you, " + G.playerName + ". I saw little Lukas smile before the mist took him home. Don't let his courage be in vain at the Mansion.";
+    }
+  } else if (id === 'ising') {
+    if (gk < 4) {
+      line = "Apo... (" + gk + "/4 seals freed). Teban, Clara, Lukas, and Kanor gave up thirty Octobers so you could grow up in the sunlight. Bring all four brass seals before the Mansion braziers.";
+    } else {
+      if (G.playerHP < G.maxHP && !G._isingBlessed) {
+        G._isingBlessed = true;
+        G.heal(2);
+        snd('shrine');
+      }
+      line = "Look at all four braziers blazing gold... I'm so proud of you, " + G.playerName + ". May my blessing steady your coin (+2 HP). Step inside the Stick Mansion and settle the debt once and for all.";
+    }
+  }
+
+  if (G.npcNameLabel()) G.npcNameLabel().textContent = npc.name;
+  show(G.npcUI());
+  if (G.npcText()) G.typeWrite(G.npcText(), line, 24);
+}
+
+function closeNpcDialogue(){
+  if (!G._npcOpen) return;
+  snd('click');
+  G._npcOpen = false;
+  hide(G.npcUI());
+  G.nearNpcId = null;
+  G.state = S.TOWN_WALK;
+  G.updateHUD();
+}
+
 /* ---- GASERA LANTERN FLARE ---- */
 function toggleGaseraFlare(){
   if (!G.hasLantern || (G.state !== S.TOWN_WALK && G.state !== S.TOWN_NEAR)) return;
@@ -662,11 +736,21 @@ function startBattle(mid){
   G.wagerActive=false; G.guaranteedFlip=false; G.calmActive=false; G.bossPhase2=false;
 
   if(G.sceneBattle.userData.light1){G.sceneBattle.userData.light1.color.setHex(mon.color);G.sceneBattle.userData.light2.color.setHex(0xffaa33);}
+  if (G.sceneBattle && G.sceneBattle.userData && G.sceneBattle.userData.monsterMount && G.buildMonsterRig) {
+    var mnt = G.sceneBattle.userData.monsterMount;
+    while (mnt.children.length) mnt.remove(mnt.children[0]);
+    var rig = G.buildMonsterRig(mid);
+    mnt.add(rig);
+    G.sceneBattle.userData.activeMonsterRig = rig;
+    if (G.sceneBattle.userData.rimLight) G.sceneBattle.userData.rimLight.color.setHex(mon.isBoss ? 0xffcc55 : 0xffaa66);
+  }
+  var bcWrapInit = document.getElementById('battle-coin-wrap');
+  if (bcWrapInit) bcWrapInit.classList.add('idle-coin');
   setTimeout(function(){
     G.curScene=G.sceneBattle; G.cam.position.set(0,G.EYE,2); G.yaw=0; G.pitch=0;
-    G.state=S.BATTLE; hide(G.pBldg()); show(G.battleUI()); G.updateHUD();
+    G.state=S.BATTLE; hide(G.pBldg()); if(G.pSign())G.pSign().style.display='none'; show(G.battleUI()); G.updateHUD();
     if (G.firstBattle !== undefined) initBattleCoin();
-    G.monImg().src=mon.img; G.monName().textContent=mon.name;
+    G.monName().textContent=mon.name;
     if (G.monsterCurseBanner()) G.monsterCurseBanner().textContent = mon.curseHint || '';
     updateMonHP();
     updateBattleTactics();
@@ -674,18 +758,18 @@ function startBattle(mid){
       if (G.firstBattle === undefined) {
         G.firstBattle = false;
         setTimeout(function(){
-          G.typeWrite(G.batText(), G.playerName+": How can I fight such a monster...", 36, function() {
+          G.typeWrite(G.batText(), G.playerName+": That voice... Lola Ising's letter wasn't just a dream...", 34, function() {
             setTimeout(function(){
-              G.typeWrite(G.batText(), G.playerName+": Oh... the 1995 coin I picked up earlier is glowing.", 36, function() {
+              G.typeWrite(G.batText(), G.playerName+": The 1995 peso in my coat turns scorching hot against my palm!", 34, function() {
                 setTimeout(function(){
                   G.typeWrite(G.batText(), "[Press Space to take out the coin]", 20, function() {
                     G.waitingForCoin = true;
                   });
-                }, 700);
+                }, 600);
               });
-            }, 900);
+            }, 850);
           });
-        }, 900);
+        }, 850);
       } else {
         initBattleCoin();
         G.battleActive=true; show(G.batChoices()); show(G.battleTactics()); updateBattleTactics();
@@ -772,6 +856,8 @@ function updateMonHP(){
 function makeChoice(choice){
   if(!G.battleActive||G.trans)return;
   G.battleActive=false; hide(G.batChoices()); hide(G.battleTactics()); snd('flip');
+  var wrap = document.getElementById('battle-coin-wrap');
+  if (wrap) wrap.classList.remove('idle-coin');
   G.coinFlipping=true; G.coinVel=0.4+Math.random()*0.2; G.coinAngle=0; G.coinPhase=0;
   G.coinChoice=choice;
   G.coinIsEdge = (!G.guaranteedFlip) && G.curMonster.isBoss && G.turnCount>0 && Math.random()<0.15;
@@ -855,6 +941,7 @@ function dodgeSuccess() {
   G.dodgeActive = false; hide(G.dodgeUI()); snd('correct');
   G.wagerActive = false; G.calmActive = false;
   G.typeWrite(G.batText(), G.playerName+": Dodged! The beast misses.", 28, function(){
+    var w = document.getElementById('battle-coin-wrap'); if (w) w.classList.add('idle-coin');
     G.battleActive=true; show(G.batChoices()); show(G.battleTactics()); updateBattleTactics();
   });
 }
@@ -864,9 +951,11 @@ function dodgeFail() {
   G.dodgeActive = false; hide(G.dodgeUI()); snd('player_hit');
   var mon = G.curMonster;
 
-  // Trigger sudden monster lunge jumpscare!
+  // Trigger sudden 3D monster lunge & jumpscare!
+  var bRig = G.sceneBattle && G.sceneBattle.userData && G.sceneBattle.userData.activeMonsterRig;
+  if (bRig && bRig.userData) bRig.userData.lungeT = 0.5;
   if (G.horror && mon) {
-    G.horror.triggerJumpscare({ img: mon.img, type: 'lunge', duration: 540, skipAnticipation: true, force: true });
+    G.horror.triggerJumpscare({ monsterId: mon.id, img: mon.img, type: 'lunge', duration: 540, skipAnticipation: true, force: true });
   }
 
   // Manananggal life-drain heal on failed dodge
@@ -888,6 +977,7 @@ function dodgeFail() {
   }
   if(result === true){playerDeath();return;}
   G.typeWrite(G.batText(), mon.name+": "+mon.taunt[Math.min(G.turnCount-1,mon.taunt.length-1)], 28, function(){
+    var w = document.getElementById('battle-coin-wrap'); if (w) w.classList.add('idle-coin');
     G.battleActive=true; show(G.batChoices()); show(G.battleTactics()); updateBattleTactics();
   });
 }
@@ -932,7 +1022,16 @@ function closeInstinctUI() {
 }
 
 function closeMapAcquired() {
-  if(G.trans)return; G.trans=true; snd('click');
+  if(G.trans)return;
+  if (G._mapFromStore) {
+    G._mapFromStore = false;
+    hide(G.mapAcquiredUI());
+    snd('click');
+    G.state = S.TOWN_WALK;
+    G.updateHUD();
+    return;
+  }
+  G.trans=true; snd('click');
   G.fadeOv().classList.add('active');
   setTimeout(function(){
     hide(G.mapAcquiredUI());
@@ -962,14 +1061,33 @@ function openStore(){
   G.trans=true; snd('click'); snd('enter_store'); G.fadeOv().classList.add('active');
   toggleWhisper(false); G.setTownAmbience(false);
   setTimeout(function(){
-    G.curScene=G.sceneStore; G.cam.position.set(0,G.EYE,2); G.yaw=0; G.pitch=0;
-    G.state=S.STORE; hide(G.pBldg()); show(G.storeUI()); show(G.storePortrait()); G.updateHUD();
+    G.curScene=G.sceneStore; G.cam.position.set(0,1.55,2.15); G.yaw=0; G.pitch=0;
+    G.state=S.STORE; hide(G.pBldg()); if(G.pSign())G.pSign().style.display='none'; show(G.storeUI()); G.updateHUD();
     refreshStoreButtons();
-    G.typeWrite(G.storeText(),"Anak, you made it back under my light. Need healing, blessed salt, or tabako? (" + G.pilak + " Pilak on hand)",26,function(){
+    if (G.btnClaimMap()) G.btnClaimMap().classList.toggle('hidden', !!G.hasMap);
+    var greeting = !G.hasMap
+      ? "Panginoon ko... " + G.playerName + ", Lola Ising's grandchild?! You actually walked back into this eclipse... Take my hand-drawn Mapa ng Tao-Gila first, then gather what you need."
+      : "Anak, you made it back under my light. Need healing, blessed salt, or tabako? (" + G.pilak + " Pilak on hand)";
+    G._storeSpeaking = true;
+    G.typeWrite(G.storeText(), greeting, 25, function(){
+      G._storeSpeaking = false;
       show(G.storeMenu());
     });
     setTimeout(function(){G.fadeOv().classList.remove('active');G.trans=false;},400);
   },500);
+}
+
+function storeClaimMap(){
+  if (G.hasMap) return;
+  G.hasMap = true;
+  snd('shrine');
+  G.updateHUD();
+  G.saveProgress();
+  if (G.btnClaimMap()) G.btnClaimMap().classList.add('hidden');
+  G._storeSpeaking = true;
+  G.typeWrite(G.storeText(), "Every loop, shrine, and neighbor's house is marked on that parchment, anak. Press [M] anytime in the dark—bring Teban, Clara, Lukas, and Kanor home.", 24, function(){
+    G._storeSpeaking = false;
+  });
 }
 
 function refreshStoreButtons(){
@@ -1027,12 +1145,24 @@ var storeLines = [
 ];
 function storeAskLore(){
   snd('click');
-  var line = storeLines[storeAskIdx % storeLines.length];
+  var pool = [];
+  if (G.monstersDefeated.indexOf('tikbalang') < 0) pool.push("Mang Teban built half these bamboo stilts before the 1995 eclipse. Watch his guni-guni—never rush your dodge clicks in the west.");
+  if (G.monstersDefeated.indexOf('manananggal') < 0) pool.push("Poor Kapatid na Clara prayed until dawn for your fever. Save Asin at Bawang ([3]) so she cannot feed on a missed dodge at Lumang Kapilya.");
+  if (G.monstersDefeated.indexOf('tiyanak') < 0) pool.push("Don't let the crying at Room 3 fool you—little Lukas stayed behind so you could cross the creek. Avoid the crimson skull tile at all costs.");
+  if (G.monstersDefeated.indexOf('kapre') < 0) pool.push("Old Kanor rowed Lola Ising across the storm floodwaters. Burn Tabako ([4]) beneath the Balete so his smoke won't blind your steps.");
+  if (!pool.length) pool = storeLines;
+  var line = pool[storeAskIdx % pool.length];
   storeAskIdx++;
-  G.typeWrite(G.storeText(), line, 24);
+  G._storeSpeaking = true;
+  G.typeWrite(G.storeText(), line, 24, function(){ G._storeSpeaking = false; });
 }
 
 function leaveStore(){
+  var autoAwardedMap = !G.hasMap;
+  if (autoAwardedMap) {
+    G.hasMap = true; G.updateHUD(); G.saveProgress(); snd('shrine');
+    G._mapFromStore = true;
+  }
   hide(G.storeUI()); hide(G.storePortrait()); hide(G.storeMenu()); G.trans=true;
   G.fadeOv().classList.add('active');
   setTimeout(function(){
@@ -1042,8 +1172,18 @@ function leaveStore(){
     G.yaw=Math.PI/2; G.pitch=0;
     G.state=S.TOWN_WALK; G.nearBldgId=null; G.updateHUD();
     toggleWhisper(true); G.setTownAmbience(true);
-    setTimeout(function(){G.fadeOv().classList.remove('active');G.trans=false;},400);
+    setTimeout(function(){
+      G.fadeOv().classList.remove('active'); G.trans=false;
+      if (autoAwardedMap && G.mapAcquiredUI()) show(G.mapAcquiredUI());
+    },400);
   },500);
+}
+
+function updateStore(dt){
+  if (G.curScene !== G.sceneStore || !G.sceneStore || !G.sceneStore.userData) return;
+  if (G.sceneStore.userData.nenaRig && G.animateAlingNena) {
+    G.animateAlingNena(G.sceneStore.userData.nenaRig, dt, !!G._storeSpeaking);
+  }
 }
 
 /* ---- DUAL ENDING SEQUENCE ---- */
@@ -1053,7 +1193,7 @@ function startEnding(){
   var cl=G.sceneEnd.userData.chestLight;
   var t=0;
   var ramp=setInterval(function(){t+=0.025;if(cl)cl.intensity=t*3.2;if(t>=1){clearInterval(ramp);
-    G.typeWrite(G.endTyped(),"The iron lock snaps open. Inside the chest lies the ledger of October 31, 1995—bearing your own signature beside the Diwata's seal.",34,function(){
+    G.typeWrite(G.endTyped(),"The rusted iron lock snaps open. Inside lies the 1995 Diwata Ledger—four crossed-out names in dried rain beside a child's fever ward receipt bearing YOUR name: '" + G.playerName + " — spared.'",32,function(){
       setTimeout(function(){
         G.state = S.ENDING_CHOICE;
         G.endTyped().textContent = '';
@@ -1072,12 +1212,12 @@ function chooseEnding(which){
   var tagEl = document.getElementById('credits-ending-tag');
   if (which === 'shatter') {
     snd('correct'); snd('shrine');
-    var deep = G.loreFound.length >= 4;
-    var msg = deep
-      ? "You slam the 1995 Piso coin against the stone chest. It shatters in blinding gold. Around the barangay, Mang Teban, old Kanor, and every lost soul dissolve into dawn mist—finally free. Tao-Gila wakes to sunrise."
-      : "You shatter the Barya ng Tadhana upon the altar. Blinding light swallows the Stick Mansion. The eclipse breaks above Tao-Gila, and for the first time since 1995, morning wind blows across the empty road.";
-    if (tagEl) tagEl.textContent = "Ending I: Dawn Over Tao-Gila (" + G.loreFound.length + "/7 Pages)";
-    G.typeWrite(G.endTyped(), msg, 34, function(){
+    var trueLib = G.loreFound.length >= 5;
+    var msg = trueLib
+      ? "You bring the 1995 Piso crashing onto the stone altar. Gold sparks shatter into rising dawn! Across Sitio Tao-Gila, Mang Teban sets down his saw, Kapatid Clara's chapel bell rings once, little Lukas pockets his glass marble, and old Kanor tips his salakot from the creek—all four walking gently into morning sun."
+      : "You smash the Barya ng Tadhana upon the ledger. Blinding light tears open the Stick Mansion roof, breaking the thirty-year eclipse over Tao-Gila. Four nameless shadows dissolve into warm wind as sunlight finally touches the mud road.";
+    if (tagEl) tagEl.textContent = (trueLib ? "True Ending: Names Remembered (" : "Ending I: Dawn Over Tao-Gila (") + G.loreFound.length + "/7 Pages)";
+    G.typeWrite(G.endTyped(), msg, 32, function(){
       setTimeout(function(){
         G.fadeOv().className='active white';
         setTimeout(function(){
@@ -1089,8 +1229,8 @@ function chooseEnding(which){
     });
   } else {
     snd('glitch');
-    if (G.horror) G.horror.triggerJumpscare({ img:'assets/monsters/diwata.png', type:'peek', duration:500, skipAnticipation:true, force:true });
-    var darkMsg = "You slip the warm 1995 coin into your pocket and step out into the fog alone. Behind you, the chest slams shut. Reaching the highway, you check your phone—and hear a faint coin spinning inside your own reflection.";
+    if (G.horror) G.horror.triggerJumpscare({ monsterId:'diwata', img:'assets/monsters/diwata.png', type:'peek', duration:520, skipAnticipation:true, force:true });
+    var darkMsg = "You slip the still-warm 1995 peso into your coat and step past the four dead braziers alone. Beyond the rusted highway marker, Lola Ising's photo fades in your wallet—and four familiar voices whisper 'Bakit, apo?' from the fog behind you.";
     if (tagEl) tagEl.textContent = "Ending II: The Debt Remains (" + G.loreFound.length + "/7 Pages)";
     G.typeWrite(G.endTyped(), darkMsg, 34, function(){
       setTimeout(function(){
@@ -1241,6 +1381,57 @@ function updateTown(dt){
     }
   }
 
+  // 4-Layer Sky Animation (cloud drift, corona pulse, star twinkle), Spirit NPCs & Overworld Monsters
+  if (ud.skyClouds) ud.skyClouds.rotation.y += dt * 0.008;
+  if (ud.eclipseCorona && ud.eclipseCorona.material) {
+    ud.eclipseCorona.material.opacity = 0.84 + Math.sin(t * 0.35) * 0.08;
+  }
+  if (ud.twinkleStars && ud.twinkleStars.material) {
+    ud.twinkleStars.material.opacity = 0.72 + Math.sin(t * 0.9) * 0.16;
+  }
+  if (ud.npcMeshes && G.animateSpiritNpc) {
+    for (var nk in ud.npcMeshes) {
+      if (Object.prototype.hasOwnProperty.call(ud.npcMeshes, nk)) {
+        G.animateSpiritNpc(ud.npcMeshes[nk], dt);
+      }
+    }
+  }
+  if (ud.overworldMonsters && G.animateMonsterRig) {
+    var ov = ud.overworldMonsters;
+    if (ov.kapre) {
+      ov.kapre.visible = G.monstersDefeated.indexOf('kapre') < 0;
+      if (ov.kapre.visible) G.animateMonsterRig(ov.kapre, dt);
+    }
+    if (ov.manananggal) {
+      var mDef = G.monstersDefeated.indexOf('manananggal') >= 0;
+      if (mDef) {
+        ov.manananggal.visible = false;
+      } else if (ov.manananggal.userData.launched) {
+        ov.manananggal.position.y += dt * 11;
+        ov.manananggal.position.z -= dt * 5;
+        G.animateMonsterRig(ov.manananggal, dt * 2.2);
+        if (ov.manananggal.position.y > 26) ov.manananggal.visible = false;
+      } else {
+        ov.manananggal.visible = true;
+        G.animateMonsterRig(ov.manananggal, dt);
+      }
+    }
+    if (ov.tikbalang && ov.tikbalang.visible) {
+      if (G.monstersDefeated.indexOf('tikbalang') >= 0) {
+        ov.tikbalang.visible = false;
+      } else {
+        var tkDx = G.cam.position.x - ov.tikbalang.position.x, tkDz = G.cam.position.z - ov.tikbalang.position.z;
+        var tkDist = Math.sqrt(tkDx * tkDx + tkDz * tkDz);
+        if (tkDist < 13 || (flare && tkDist < 22)) {
+          ov.tikbalang.visible = false;
+          snd('paper');
+        } else {
+          G.animateMonsterRig(ov.tikbalang, dt);
+        }
+      }
+    }
+  }
+
   // Swaying bamboo, creaking swing, fireflies
   if (ud.bamboos) {
     for (var bi = 0; bi < ud.bamboos.length; bi++) {
@@ -1261,7 +1452,10 @@ function updateTown(dt){
 
 var lastCoinFace = 0;
 var coinLanding = false, coinLandTarget = 0, coinLandStart = 0, coinLandT = 0;
-function updateBattle(){
+function updateBattle(dt){
+  if (G.curScene === G.sceneBattle && G.sceneBattle && G.sceneBattle.userData && G.sceneBattle.userData.activeMonsterRig && G.animateMonsterRig) {
+    G.animateMonsterRig(G.sceneBattle.userData.activeMonsterRig, dt || 0.016, { phase2: G.bossPhase2 });
+  }
   if(!batCoinGroup)return;
   var cg=batCoinGroup;
   if(G.coinFlipping){
@@ -1306,9 +1500,12 @@ function updateBattle(){
         G.batResult().className = G.coinResult;
         show(G.batResult());
         snd(correct ? 'correct' : isEdge ? 'glitch' : 'wrong');
-        if(correct) G.monImg().classList.add('hit');
+        if(correct) {
+          var bRigHit = G.sceneBattle && G.sceneBattle.userData && G.sceneBattle.userData.activeMonsterRig;
+          if (bRigHit && bRigHit.userData) bRigHit.userData.recoilT = 0.45;
+        }
         setTimeout(function(){
-          hide(G.batResult()); G.monImg().classList.remove('hit');
+          hide(G.batResult());
           G.turnCount++;
           if(correct){
             var dmgDealt = G.wagerActive ? 2 : 1;
@@ -1325,10 +1522,12 @@ function updateBattle(){
                 if (G.horror) G.horror.triggerJumpscare({ img:mon.img, type:'peek', duration:450, skipAnticipation:true, force:true });
                 if (G.monsterCurseBanner()) G.monsterCurseBanner().textContent = "PHASE 2 — BLOOD ECLIPSE: All Curses Unleashed!";
                 G.typeWrite(G.batText(), mon.name+": "+mon.phase2, 26, function(){
+                  var w = document.getElementById('battle-coin-wrap'); if (w) w.classList.add('idle-coin');
                   G.battleActive=true; show(G.batChoices()); show(G.battleTactics()); updateBattleTactics();
                 });
               } else {
                 G.typeWrite(G.batText(), mon.name+": "+mon.dmg[Math.min(G.turnCount-1,mon.dmg.length-1)], 28, function(){
+                  var w = document.getElementById('battle-coin-wrap'); if (w) w.classList.add('idle-coin');
                   G.battleActive=true; show(G.batChoices()); show(G.battleTactics()); updateBattleTactics();
                 });
               }
@@ -1336,6 +1535,7 @@ function updateBattle(){
           } else if(isEdge){
             G.wagerActive = false; G.calmActive = false;
             G.typeWrite(G.batText(), mon.name+": "+(mon.edge||"The coin spins on its edge!"), 28, function(){
+              var w = document.getElementById('battle-coin-wrap'); if (w) w.classList.add('idle-coin');
               G.battleActive=true; show(G.batChoices()); show(G.battleTactics()); updateBattleTactics();
             });
           } else {
@@ -1381,6 +1581,7 @@ function bind(){
   window.addEventListener('keydown',function(e){
     G.keys[e.key]=true; G.unlockAudio();
     if(e.key==='x'||e.key==='X'){
+      if(G._npcOpen){closeNpcDialogue();return;}
       if(G.state===S.LORE){closeLoreModal();return;}
       var ma=document.getElementById('map-acquired-ui');
       if(ma&&!ma.classList.contains('hidden')){closeMapAcquired();return;}
@@ -1389,7 +1590,8 @@ function bind(){
       if(G.state===S.BED_NEAR_T&&!G.trans)startDown();
       else if(G.state===S.BED_NEAR_D&&!G.trans)enterTown();
       else if(G.state===S.TOWN_NEAR&&!G.trans){
-        if(G.nearLoreId) openLorePage(G.nearLoreId);
+        if(G.nearNpcId) openNpcDialogue(G.nearNpcId);
+        else if(G.nearLoreId) openLorePage(G.nearLoreId);
         else if(G.nearShrineId) useShrine(G.nearShrineId);
         else enterBuilding();
       }
@@ -1402,14 +1604,22 @@ function bind(){
         if(ca&&!ca.classList.contains('hidden')){closeAcquiredUI();return;}
       }
     }
-    if((e.key==='m'||e.key==='M') && G.hasMap && (G.state===S.TOWN_WALK||G.state===S.TOWN_NEAR)){
+    if((e.key==='m'||e.key==='M') && (G.state===S.TOWN_WALK||G.state===S.TOWN_NEAR)){
+      if (!G.hasMap) {
+        if (G.pBldgMsg()) {
+          G.pBldgMsg().textContent = "You have no map yet — follow the wires east to Aling Nena's lantern";
+          show(G.pBldg());
+          setTimeout(function(){ if(!G.nearBldgId && !G.nearLoreId && !G.nearShrineId && !G.nearNpcId) hide(G.pBldg()); }, 2200);
+        }
+        return;
+      }
       var m = G.mapUI();
       if(m) {
         m.classList.toggle('hidden');
         if (!m.classList.contains('hidden')) drawMap();
       }
     }
-    if((e.key==='j'||e.key==='J') && G.hasCoin){
+    if((e.key==='j'||e.key==='J') && G.hasCoin && !G._npcOpen){
       if(G.state===S.LORE) closeLoreModal();
       else openLoreJournal();
     }
@@ -1424,7 +1634,8 @@ function bind(){
       show(document.getElementById('coin-instinct-ui'));
     }
     if(e.key==='Escape'){
-      if(G.state===S.LORE) { closeLoreModal(); }
+      if(G._npcOpen) { closeNpcDialogue(); }
+      else if(G.state===S.LORE) { closeLoreModal(); }
       else if(G.mapUI() && !G.mapUI().classList.contains('hidden')) { G.mapUI().classList.add('hidden'); }
       else if(G.state===S.TABLE&&!G.trans) standUp();
       else if(G.state===S.BATTLE&&!G.trans) fleeBattle();
@@ -1469,6 +1680,8 @@ function bind(){
   var btnInst=document.getElementById('btn-continue-instinct');
   if(btnInst) btnInst.addEventListener('click',function(){closeInstinctUI();});
 
+  if(G.btnClaimMap()) G.btnClaimMap().addEventListener('click',storeClaimMap);
+  if(G.btnNpcClose()) G.btnNpcClose().addEventListener('click',closeNpcDialogue);
   if(G.btnHeal()) G.btnHeal().addEventListener('click',storeHeal);
   if(G.btnSaltStore()) G.btnSaltStore().addEventListener('click',storeBuySalt);
   if(G.btnTabakoStore()) G.btnTabakoStore().addEventListener('click',storeBuyTabako);
@@ -1493,7 +1706,8 @@ function bind(){
   });
   if(G.pBldg()) G.pBldg().addEventListener('click', function(){
     if(G.state===S.TOWN_NEAR&&!G.trans){
-      if(G.nearLoreId) openLorePage(G.nearLoreId);
+      if(G.nearNpcId) openNpcDialogue(G.nearNpcId);
+      else if(G.nearLoreId) openLorePage(G.nearLoreId);
       else if(G.nearShrineId) useShrine(G.nearShrineId);
       else enterBuilding();
     }
@@ -1508,7 +1722,7 @@ function loop(){
   lastFrameTime = now;
 
   move(); applyCam(); checkNear(); tickDown();
-  updateBedroom(); updateTown(dt); updateBattle(); updateCompass();
+  updateBedroom(); updateTown(dt); updateBattle(dt); updateStore(dt); updateCompass();
   if (G.horror) G.horror.update(dt);
 
   if(G.dodgeActive) {
@@ -1516,7 +1730,19 @@ function loop(){
     if(G.dodgeTimerBar()) G.dodgeTimerBar().style.width = Math.max(0, (G.dodgeTimer / G.dodgeMaxTimer)*100) + '%';
     if(G.dodgeTimer <= 0) dodgeFail();
   }
-  if(G.curScene&&G.cam&&G.ren)G.ren.render(G.curScene,G.cam);
+  if(G.curScene&&G.cam&&G.ren) {
+    var jsOn = G.isJumpscare3DActive && G.isJumpscare3DActive();
+    if (jsOn) {
+      G.ren.autoClear = false;
+      G.ren.clear();
+      G.ren.render(G.curScene, G.cam);
+      G.ren.clearDepth();
+      G.renderJumpscare3D(dt);
+      G.ren.autoClear = true;
+    } else {
+      G.ren.render(G.curScene, G.cam);
+    }
+  }
 }
 
 function snd(t){G.snd(t);}
@@ -1674,7 +1900,7 @@ function drawMap() {
   ctx.font='bold 11px "IM Fell English", serif'; ctx.fillStyle='#8b0000';
   ctx.fillText('Ikaw', px, py + 17);
 
-  // Compass Rose
+  // Compass Rose & Signature
   var cx2=68, cy2=h-68;
   ctx.strokeStyle='#3a2010'; ctx.fillStyle='#3a2010'; ctx.lineWidth=1.5;
   ctx.beginPath(); ctx.moveTo(cx2,cy2-22); ctx.lineTo(cx2,cy2+22); ctx.stroke();
@@ -1683,6 +1909,17 @@ function drawMap() {
   ctx.font='bold 12px "Pirata One", serif';
   ctx.fillText('H',cx2,cy2-30); ctx.fillText('T',cx2,cy2+32);
   ctx.fillText('S',cx2+28,cy2); ctx.fillText('K',cx2-28,cy2);
+
+  // Friendly Spirit NPC diamonds
+  [{x:18, z:-26, label:'Aling Nena'}, {x:-2.1, z:-22.8, label:'Mang Berto'}].forEach(function(fn){
+    var fx = mX(fn.x), fy = mY(fn.z);
+    ctx.save(); ctx.translate(fx, fy); ctx.rotate(Math.PI/4);
+    ctx.fillStyle = '#ffcc00'; ctx.fillRect(-4, -4, 8, 8);
+    ctx.strokeStyle = '#3a2010'; ctx.lineWidth = 1.2; ctx.strokeRect(-4, -4, 8, 8);
+    ctx.restore();
+  });
+  ctx.textAlign='right'; ctx.font='italic 12px "IM Fell English", serif'; ctx.fillStyle='rgba(42,26,8,0.8)';
+  ctx.fillText('Iginuhit ni Aling Nena • Oktubre 1995', w-28, h-24);
 }
 
 document.addEventListener('DOMContentLoaded',G.initGame);

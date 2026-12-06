@@ -231,6 +231,8 @@
       el.closest('#store-menu') ||
       el.closest('#dodge-ui') ||
       el.closest('#lore-ui') ||
+      el.closest('#npc-ui') ||
+      el.closest('#btn-npc-close') ||
       el.closest('#ending-choice-ui') ||
       el.closest('#note-dismiss') ||
       el.closest('#btn-pickup') ||
@@ -326,7 +328,7 @@
     var noteOpen = noteDismissEl && !noteDismissEl.classList.contains('hidden');
     var showInteract = (
       st === S.BED_NEAR_T || st === S.BED_NEAR_D || st === S.TOWN_NEAR || st === S.LORE ||
-      (st === S.TABLE && (noteOpen || coinPickup || coinAcq)) ||
+      G._npcOpen || (st === S.TABLE && (noteOpen || coinPickup || coinAcq)) ||
       mapAcq || instOpen
     );
 
@@ -346,7 +348,7 @@
     // Back: table (ESC), map open, or journal open
     var mapEl = G.mapUI && G.mapUI();
     var mapOpen = mapEl && !mapEl.classList.contains('hidden');
-    var showBack = (st === S.TABLE || mapOpen || st === S.LORE);
+    var showBack = (st === S.TABLE || mapOpen || st === S.LORE || !!G._npcOpen);
     btnBack.classList.toggle('hidden', !showBack);
 
     // Map, Lore Journal, Gasera Flare: town walk/near
@@ -428,7 +430,8 @@
         msg = 'Entering town...';
       }
     } else if (st === S.TOWN_NEAR) {
-      if (G.nearLoreId) msg = 'Tap ✕ to read page';
+      if (G.nearNpcId) msg = 'Tap ✕ to speak';
+      else if (G.nearLoreId) msg = 'Tap ✕ to read page';
       else if (G.nearShrineId) msg = 'Tap ✕ to pray';
       else msg = 'Tap ✕ to enter';
     }
@@ -463,7 +466,7 @@
 
     var coinPs = document.querySelectorAll('#coin-acquired-ui p');
     if (coinPs && coinPs.length > 1) {
-      coinPs[1].innerHTML = 'Flip the 1995 coin to banish the dark. Tap <span style="color:var(--gold);">🗺</span> for Map, <span style="color:var(--gold);">🏮</span> to flare your Gasera, and <span style="color:var(--gold);">📜</span> for your Talaarawan journal.';
+      coinPs[1].innerHTML = 'Follow the overhead wires to the Plaza and seek a survivor\'s lantern. Tap <span style="color:var(--gold);">🏮</span> to flare your Gasera and <span style="color:var(--gold);">📜</span> for your Talaarawan journal.';
     }
 
     // Map acquired UI text

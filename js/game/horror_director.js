@@ -39,7 +39,14 @@
     if (delay > 0) scareDimTimer = 0.28;
 
     setTimeout(function () {
-      img.src = opts.img || 'assets/monsters/diwata.png';
+      var monId = opts.monsterId || 'tikbalang';
+      if (!opts.monsterId && opts.img) {
+        if (opts.img.indexOf('tiyanak') >= 0) monId = 'tiyanak';
+        else if (opts.img.indexOf('manananggal') >= 0) monId = 'manananggal';
+        else if (opts.img.indexOf('kapre') >= 0) monId = 'kapre';
+        else if (opts.img.indexOf('diwata') >= 0) monId = 'diwata';
+      }
+      if (G.triggerJumpscare3D) G.triggerJumpscare3D(monId, type, dur);
       ov.classList.remove('hidden', 'type-lunge', 'type-peek', 'type-shadow');
       ov.classList.add('active', 'type-' + type);
       if (claws) claws.classList.toggle('hidden', type !== 'lunge');
@@ -58,6 +65,7 @@
         ov.classList.add('hidden');
         if (claws) claws.classList.add('hidden');
         if (G.vignetteEl()) G.vignetteEl().classList.remove('scare-pulse');
+        if (G.stopJumpscare3D) G.stopJumpscare3D();
       }, dur);
     }, delay);
 
@@ -167,13 +175,15 @@
       }
     }
 
-    // 2. Manananggal wing sweeps near Lumang Kapilya
+    // 2. Manananggal wing sweeps & rooftop launch near Lumang Kapilya
     if (G.monstersDefeated.indexOf('manananggal') < 0) {
       var dChap = distToBldg('manananggal');
       if (dChap < 16 && !st.manananggalWing) {
         st.manananggalWing = true;
         G.snd('enter_manananggal');
         scareDimTimer = 0.7;
+        var ovM = G.sceneTown && G.sceneTown.userData && G.sceneTown.userData.overworldMonsters && G.sceneTown.userData.overworldMonsters.manananggal;
+        if (ovM) ovM.userData.launched = true;
         triggerLightning();
       }
     }

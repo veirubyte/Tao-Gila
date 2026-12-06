@@ -11,23 +11,61 @@
     sc.fog = new THREE.FogExp2(baseBgHex, baseFogDensity);
     G.sceneTown = sc;
 
-    // 1. Sky Dome + Horizon Mountains + Moon
-    var skyC = document.createElement('canvas'); skyC.width = 512; skyC.height = 256;
+    // 1. 4-Layer Eclipse Night Sky (Nebula Dome + Twinkling Stars + Cratered Eclipse + Drifting Clouds)
+    var skyC = document.createElement('canvas'); skyC.width = 1024; skyC.height = 512;
     var skx = skyC.getContext('2d');
-    var skg = skx.createLinearGradient(0, 0, 0, 256);
-    skg.addColorStop(0, '#000001'); skg.addColorStop(0.55, '#010204'); skg.addColorStop(1, '#000000');
-    skx.fillStyle = skg; skx.fillRect(0, 0, 512, 256);
-    for (var si = 0; si < 65; si++) {
-      skx.fillStyle = 'rgba(200,220,255,' + (0.04 + Math.random()*0.10) + ')';
-      skx.fillRect(Math.random()*512, Math.random()*140, 1.3, 1.3);
+    var skg = skx.createLinearGradient(0, 0, 0, 512);
+    skg.addColorStop(0, '#010206'); skg.addColorStop(0.45, '#040711'); skg.addColorStop(0.75, '#08050b'); skg.addColorStop(1, '#000102');
+    skx.fillStyle = skg; skx.fillRect(0, 0, 1024, 512);
+    // Faint Milky Way stardust band (soft radial washes, zero blocky rectangles)
+    for (var mw = 0; mw < 48; mw++) {
+      var mx = mw * 22, my = 120 + Math.sin(mw * 0.14) * 55 + (Math.random() - 0.5) * 38;
+      var mr = 32 + Math.random() * 44;
+      var mg = skx.createRadialGradient(mx, my, 2, mx, my, mr);
+      mg.addColorStop(0, 'rgba(32,42,68,0.09)'); mg.addColorStop(1, 'rgba(0,0,0,0)');
+      skx.fillStyle = mg; skx.beginPath(); skx.arc(mx, my, mr, 0, Math.PI * 2); skx.fill();
     }
-    var skyTex = new THREE.CanvasTexture(skyC);
+    var skyTex = new THREE.CanvasTexture(skyC); skyTex.encoding = THREE.sRGBEncoding;
     var skyDome = new THREE.Mesh(
-      new THREE.SphereGeometry(190, 24, 16),
+      new THREE.SphereGeometry(190, 28, 18),
       new THREE.MeshBasicMaterial({map:skyTex, side:THREE.BackSide, fog:false})
     );
     skyDome.position.set(0, 0, -60);
     sc.add(skyDome);
+
+    // Layer 2: Soft radial star dot texture + 320 field stars & 55 brighter twinkling stars
+    var starC = document.createElement('canvas'); starC.width = 32; starC.height = 32;
+    (function(){
+      var stx = starC.getContext('2d');
+      var sg_ = stx.createRadialGradient(16, 16, 0, 16, 16, 16);
+      sg_.addColorStop(0, 'rgba(255,255,255,1)');
+      sg_.addColorStop(0.35, 'rgba(225,235,255,0.65)');
+      sg_.addColorStop(1, 'rgba(0,0,0,0)');
+      stx.fillStyle = sg_; stx.fillRect(0, 0, 32, 32);
+    })();
+    var starTex = new THREE.CanvasTexture(starC); starTex.encoding = THREE.sRGBEncoding;
+    function makeStarPoints(count, size, opacity) {
+      var g = new THREE.BufferGeometry(), pos = [], col = [];
+      var palette = [[0.85, 0.90, 1.0], [1.0, 0.94, 0.82], [0.76, 0.84, 1.0]];
+      for (var i = 0; i < count; i++) {
+        var phi = Math.random() * Math.PI * 2;
+        var y = 16 + Math.random() * 145;
+        var rad = Math.sqrt(Math.max(1, 176 * 176 - y * y));
+        pos.push(Math.cos(phi) * rad, y, -60 + Math.sin(phi) * rad);
+        var c_ = palette[i % palette.length];
+        col.push(c_[0], c_[1], c_[2]);
+      }
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      var pts = new THREE.Points(g, new THREE.PointsMaterial({
+        map:starTex, size:size, transparent:true, opacity:opacity,
+        vertexColors:THREE.VertexColors, blending:THREE.AdditiveBlending, depthWrite:false, fog:false
+      }));
+      sc.add(pts);
+      return pts;
+    }
+    makeStarPoints(320, 0.95, 0.65);
+    sc.userData.twinkleStars = makeStarPoints(55, 1.85, 0.85);
 
     // Distant jagged mountain silhouettes around horizon
     var mtM = new THREE.MeshBasicMaterial({color:0x000001, side:THREE.DoubleSide});
@@ -40,20 +78,72 @@
       sc.add(mt);
     }
 
-    // Muted Moon + Faint Halo
-    // 1995 lunar eclipse: pitch-dark disc ringed by a thin blood-amber corona
-    var moon = new THREE.Mesh(new THREE.SphereGeometry(4.5, 20, 20), new THREE.MeshBasicMaterial({color:0x020204, fog:false}));
-    moon.position.set(28, 56, -135); sc.add(moon);
-    var corona = new THREE.Mesh(
-      new THREE.RingGeometry(4.45, 5.05, 32),
-      new THREE.MeshBasicMaterial({color:0x7a2e18, transparent:true, opacity:0.42, side:THREE.DoubleSide, fog:false})
+    // Layer 3: Cratered 1995 Total Lunar Eclipse + wispy filigree blood-amber corona & diamond-ring flare
+    var craterC = document.createElement('canvas'); craterC.width = 128; craterC.height = 128;
+    (function(){
+      var cx_ = craterC.getContext('2d');
+      cx_.fillStyle = '#030306'; cx_.fillRect(0, 0, 128, 128);
+      for (var cr = 0; cr < 28; cr++) {
+        cx_.fillStyle = Math.random() > 0.5 ? 'rgba(20,18,28,0.45)' : 'rgba(0,0,0,0.6)';
+        cx_.beginPath(); cx_.arc(Math.random()*128, Math.random()*128, 3 + Math.random()*12, 0, Math.PI*2); cx_.fill();
+      }
+    })();
+    var moonTex = new THREE.CanvasTexture(craterC); moonTex.encoding = THREE.sRGBEncoding;
+    var moon = new THREE.Mesh(new THREE.SphereGeometry(4.6, 22, 22), new THREE.MeshBasicMaterial({map:moonTex, fog:false}));
+    moon.position.set(28, 60, -135); sc.add(moon);
+
+    var corC = document.createElement('canvas'); corC.width = 256; corC.height = 256;
+    (function(){
+      var rx = corC.getContext('2d');
+      var rg = rx.createRadialGradient(128, 128, 42, 128, 128, 126);
+      rg.addColorStop(0, 'rgba(0,0,0,0)');
+      rg.addColorStop(0.10, 'rgba(215,95,42,0.92)');
+      rg.addColorStop(0.24, 'rgba(130,38,18,0.42)');
+      rg.addColorStop(0.55, 'rgba(55,14,12,0.14)');
+      rg.addColorStop(1, 'rgba(0,0,0,0)');
+      rx.fillStyle = rg; rx.fillRect(0, 0, 256, 256);
+      // Wispy filigree plasma streamers around eclipse rim
+      for (var ws = 0; ws < 36; ws++) {
+        var wa_ = (ws / 36) * Math.PI * 2;
+        rx.strokeStyle = 'rgba(210,95,40,' + (0.08 + Math.random()*0.18) + ')';
+        rx.lineWidth = 1.5 + Math.random()*2.5;
+        rx.beginPath();
+        rx.moveTo(128 + Math.cos(wa_)*44, 128 + Math.sin(wa_)*44);
+        rx.lineTo(128 + Math.cos(wa_+0.08)*(68+Math.random()*42), 128 + Math.sin(wa_+0.08)*(68+Math.random()*42));
+        rx.stroke();
+      }
+      // Subtle diamond-ring flare on upper-left limb
+      var dr = rx.createRadialGradient(96, 94, 1, 96, 94, 24);
+      dr.addColorStop(0, 'rgba(255,215,150,0.85)'); dr.addColorStop(0.35, 'rgba(220,105,40,0.35)'); dr.addColorStop(1, 'rgba(0,0,0,0)');
+      rx.fillStyle = dr; rx.beginPath(); rx.arc(96, 94, 24, 0, Math.PI*2); rx.fill();
+    })();
+    var corTex = new THREE.CanvasTexture(corC); corTex.encoding = THREE.sRGBEncoding;
+    var coronaPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(26, 26),
+      new THREE.MeshBasicMaterial({map:corTex, transparent:true, opacity:0.9, blending:THREE.AdditiveBlending, depthWrite:false, fog:false, side:THREE.DoubleSide})
     );
-    corona.position.copy(moon.position); corona.lookAt(0, 1.6, 0); sc.add(corona);
-    var moonHalo = new THREE.Sprite(new THREE.SpriteMaterial({
-      map:G.glowTex(), color:0x4a2016, transparent:true, opacity:0.12,
-      blending:THREE.AdditiveBlending, depthWrite:false, fog:false
-    }));
-    moonHalo.scale.set(19, 19, 1); moonHalo.position.copy(moon.position); sc.add(moonHalo);
+    coronaPlane.position.copy(moon.position); coronaPlane.lookAt(0, 1.6, 0); sc.add(coronaPlane);
+    sc.userData.eclipseCorona = coronaPlane;
+
+    // Layer 4: Slow drifting nocturnal storm clouds across upper sky hemisphere
+    var cldC = document.createElement('canvas'); cldC.width = 512; cldC.height = 256;
+    (function(){
+      var clx = cldC.getContext('2d');
+      for (var cl = 0; cl < 42; cl++) {
+        var cx2 = Math.random()*512, cy2 = Math.random()*220, cr2 = 28 + Math.random()*65;
+        var cg_ = clx.createRadialGradient(cx2, cy2, 4, cx2, cy2, cr2);
+        cg_.addColorStop(0, 'rgba(8,12,22,0.55)'); cg_.addColorStop(1, 'rgba(0,0,0,0)');
+        clx.fillStyle = cg_; clx.beginPath(); clx.arc(cx2, cy2, cr2, 0, Math.PI*2); clx.fill();
+      }
+    })();
+    var cldTex = new THREE.CanvasTexture(cldC); cldTex.wrapS = cldTex.wrapT = THREE.RepeatWrapping; cldTex.encoding = THREE.sRGBEncoding;
+    var skyClouds = new THREE.Mesh(
+      new THREE.SphereGeometry(166, 20, 12, 0, Math.PI*2, 0, Math.PI*0.48),
+      new THREE.MeshBasicMaterial({map:cldTex, transparent:true, opacity:0.72, side:THREE.BackSide, depthWrite:false, fog:false})
+    );
+    skyClouds.position.set(0, 0, -60);
+    sc.add(skyClouds);
+    sc.userData.skyClouds = skyClouds;
 
     // 2. Ground with Painted Non-Linear Road Network, Plaza Cobbles & Creek
     var cSize = G.isMobile ? 1024 : 2048;
@@ -1232,6 +1322,47 @@
       registerLightAnchor(sh.x, 1.4, sh.z, 0xffaa44, 0.7, 9, 'shrine', sh.id);
     });
 
+    // 10b. 3D Spirit NPCs (Mang Berto at Plaza Well, Titser Elena, Lola Ising's Echo)
+    sc.userData.npcMeshes = {};
+    if (G.NPCS && G.buildSpiritNpcRig) {
+      G.NPCS.forEach(function(npc){
+        var rig = G.buildSpiritNpcRig(npc.role);
+        rig.position.set(npc.x, 0, npc.z);
+        rig.rotation.y = npc.ry || 0;
+        sc.add(rig);
+        sc.userData.npcMeshes[npc.id] = rig;
+        addObstacle(npc.x, npc.z, 0.45);
+        if (npc.id === 'berto' || npc.id === 'ising') {
+          registerLightAnchor(npc.x, 1.5, npc.z, npc.id === 'ising' ? 0xffbb55 : 0xffe0a0, 0.55, 7, 'npc', npc.id);
+        }
+      });
+    }
+
+    // 10c. Overworld 3D Monster Silhouettes (perched Kapre, roof Manananggal, bamboo Tikbalang)
+    sc.userData.overworldMonsters = {};
+    if (G.buildMonsterRig) {
+      var ovKap = G.buildMonsterRig('kapre');
+      ovKap.scale.setScalar(0.85);
+      ovKap.position.set(G.BALETE_POS.x - 1.1, 8.2, G.BALETE_POS.z + 1.3);
+      ovKap.rotation.y = -0.6;
+      sc.add(ovKap);
+      sc.userData.overworldMonsters.kapre = ovKap;
+
+      var ovMana = G.buildMonsterRig('manananggal');
+      ovMana.scale.setScalar(0.9);
+      ovMana.position.set(45, 6.2, -64);
+      ovMana.rotation.y = -Math.PI / 2;
+      ovMana.userData.launched = false;
+      sc.add(ovMana);
+      sc.userData.overworldMonsters.manananggal = ovMana;
+
+      var ovTik = G.buildMonsterRig('tikbalang');
+      ovTik.position.set(-38, 0, -49);
+      ovTik.rotation.y = 0.6;
+      sc.add(ovTik);
+      sc.userData.overworldMonsters.tikbalang = ovTik;
+    }
+
     // 11. 3D Stalker Pool (used by Horror Director)
     sc.userData.stalkers = [];
     var stalkerM = new THREE.MeshBasicMaterial({color:0x030305});
@@ -1374,6 +1505,18 @@
       for (var sl = -0.8; sl <= 0.8; sl += 0.27) sc.add(mk(new THREE.BoxGeometry(1.4, 0.05, 0.08), rafterM, [sx_, 3.2 + sl, -4.88]));
     });
 
+    var monsterMount = new THREE.Group();
+    monsterMount.position.set(0, 0, -1.85);
+    sc.add(monsterMount);
+    sc.userData.monsterMount = monsterMount;
+
+    var rimSpot = new THREE.SpotLight(0xffcc88, 1.4, 10, Math.PI / 3, 0.65);
+    rimSpot.position.set(0.4, 3.6, 0.4);
+    var rimTarget = new THREE.Object3D(); rimTarget.position.set(0, 1.5, -1.85);
+    sc.add(rimTarget); rimSpot.target = rimTarget;
+    sc.add(rimSpot);
+    sc.userData.rimLight = rimSpot;
+
     var l1 = new THREE.PointLight(0x8b4513, 1.5, 12); l1.position.set(-2,3.2,-2.5); sc.add(l1);
     var l2 = new THREE.PointLight(0xffaa33, 0.9, 12); l2.position.set(2,3.0,2.5); sc.add(l2);
     sc.add(new THREE.AmbientLight(0x1a1410, 0.35));
@@ -1412,15 +1555,28 @@
     var bulbHalo = new THREE.Sprite(new THREE.SpriteMaterial({map:G.glowTex(), color:0xffbb55, transparent:true, opacity:0.65, blending:THREE.AdditiveBlending, depthWrite:false}));
     bulbHalo.scale.set(2.2,2.2,1); bulbHalo.position.set(0,4.5,0); sc.add(bulbHalo);
     var bl = new THREE.PointLight(0xffcc88, 1.35, 9); bl.position.set(0,4.2,0.5); sc.add(bl);
-    // Traditional wooden rehas counter grille + hanging garlic braids
+    // Traditional wooden rehas counter grille with center serving window + hanging garlic braids
     var rehasM = new THREE.MeshStandardMaterial({color:0x2a1a0e, roughness:0.8});
-    for (var rbx = -2.0; rbx <= 2.01; rbx += 0.4) sc.add(mk(new THREE.BoxGeometry(0.05, 1.2, 0.05), rehasM, [rbx, 1.5, 0.36]));
+    for (var rbx = -2.0; rbx <= 2.01; rbx += 0.4) {
+      if (Math.abs(rbx) < 0.35) continue; // center serving window frames Aling Nena cleanly
+      sc.add(mk(new THREE.BoxGeometry(0.05, 1.2, 0.05), rehasM, [rbx, 1.5, 0.36]));
+    }
     sc.add(mk(new THREE.BoxGeometry(4.2, 0.06, 0.06), rehasM, [0, 2.1, 0.36]));
     var garlicM = new THREE.MeshStandardMaterial({color:0xd8d0b0, roughness:0.9});
     [-1.4, 1.4].forEach(function(gx_){
       sc.add(mk(new THREE.CylinderGeometry(0.01, 0.01, 0.9, 4), rehasM, [gx_, 3.55, -3.3]));
       for (var gk = 0; gk < 5; gk++) sc.add(mk(new THREE.SphereGeometry(0.07, 6, 6), garlicM, [gx_ + (gk%2?0.04:-0.04), 3.2 - gk*0.0 + gk*0.0 - gk*0.04, -3.3]));
     });
+
+    if (G.buildAlingNenaRig) {
+      var nenaRig = G.buildAlingNenaRig();
+      nenaRig.position.set(0, 0, -0.62);
+      sc.add(nenaRig);
+      sc.userData.nenaRig = nenaRig;
+    }
+    var nenaKey = new THREE.PointLight(0xffcc77, 1.0, 5.5);
+    nenaKey.position.set(0, 2.2, 1.0);
+    sc.add(nenaKey);
 
     sc.userData.bulb = bl;
     sc.add(new THREE.AmbientLight(0x281e14, 0.4));

@@ -70,10 +70,10 @@
       <h2 style="font-family:var(--title); font-size:50px; color:var(--gold); margin-bottom:10px; text-shadow:0 0 20px var(--gold);">Artifacts Acquired</h2>
       <div id="coin-spin-wrap" style="width:190px; height:190px; position:relative; margin:16px 0;"></div>
       <p style="font-family:var(--mono); font-size:26px; color:var(--orange); max-width:700px; text-align:center; line-height:1.4; text-shadow:0 0 10px var(--orange); margin-bottom:10px;">
-        Barya ng Tadhana &bull; Gasera &bull; Mapa ng Tao-Gila
+        Barya ng Tadhana &bull; Gasera
       </p>
       <p style="font-family:var(--mono); font-size:18px; color:#ccc; max-width:620px; text-align:center; margin-bottom:32px; line-height:1.5;">
-        Flip the 1995 coin to banish the dark. Press <kbd>M</kbd> to open the map, <kbd>F</kbd> to raise your Gasera flame, and <kbd>J</kbd> to read Talaarawan pages.
+        Follow the overhead wires to the Plaza and seek a survivor's lantern to find your bearings. Press <kbd>F</kbd> to flare your Gasera and <kbd>J</kbd> for your Talaarawan.
       </p>
       <div id="btn-continue-coin" style="font-family:var(--pixel); font-size:20px; color:var(--orange); cursor:pointer; letter-spacing:2px; animation:pulseA 1.5s infinite alternate;">[X] Continue</div>
     </div>
@@ -130,12 +130,22 @@
         <span id="store-text"></span><span class="cursor">_</span>
       </div>
       <div id="store-menu" class="hidden">
+        <button class="store-btn store-map-highlight hidden" id="btn-claim-map">&#128506; Mapa ng Tao-Gila <span class="cost">(Hand-drawn by Aling Nena &mdash; FREE)</span></button>
         <button class="store-btn" id="btn-heal">&#128167; Tubig Pampagaling <span class="cost">(+4 HP &mdash; Free first visit, then 2 Pilak)</span></button>
         <button class="store-btn" id="btn-salt-store">&#129474; Asin at Bawang <span class="cost">(Guaranteed Hit Flip &mdash; 2 Pilak)</span></button>
         <button class="store-btn" id="btn-tabako-store">&#128684; Tabako Incense <span class="cost">(+3.5s Dodge &amp; Calm Curse &mdash; 2 Pilak)</span></button>
         <button class="store-btn" id="btn-charm">&#10024; Anting-Anting Charm <span class="cost">(Death Save &mdash; 3 Pilak or 2 HP)</span></button>
         <button class="store-btn" id="btn-ask-store">&#128172; Ask about Barangay Tao-Gila</button>
         <button class="store-btn" id="btn-leave">&#128682; Step back outside</button>
+      </div>
+    </div>
+
+    <!-- Spirit NPC Dialogue Overlay -->
+    <div id="npc-ui" class="hidden">
+      <div id="npc-dialogue-box">
+        <div class="npc-label" id="npc-name-label">Spirit</div>
+        <div id="npc-text-wrap"><span id="npc-text"></span><span class="cursor">_</span></div>
+        <button id="btn-npc-close">[X] Step back</button>
       </div>
     </div>
 

@@ -123,7 +123,7 @@ Tao-Gila/
 │       ├── engine.js       # Core: config, state machine, audio synth, textures, HUD, monsters, buildings
 │       ├── scenes_bedroom.js  # Bedroom 3D scene (20 objects: bed, table, note, coin, etc.)
 │       ├── scenes_town.js     # Town road + Battle Room + Store + Ending scenes
-│       ├── scenes_battle.js   # Placeholder (battle room built in scenes_town.js)
+│       ├── scenes_battle.js   # Sculpted 3D monsters, 3D Aling Nena, 3D Spirit NPCs & 3D jumpscare stage
 │       ├── horror_director.js # Jumpscare engine, zone signature scares, 3D fog stalkers, lightning, heartbeat
 │       ├── game_logic.js      # Movement, camera, input, dynamic light pool, tactical battle, store, journal, map, endings
 │       └── mobile.js          # Touch controls, mobile HUD overrides, resolution scaling
@@ -244,7 +244,9 @@ game.html (Main Game)
 20. Candle cluster + cobwebs + wall cracks
 
 ### Town (scenes_town.js) — Key Elements & Dark Lighting Calibration
-- **1995 eclipse night**: near-black sky/fog baseline (`0x000102`, `FogExp2` density `0.072` desktop / `0.062` mobile), very low hemisphere (`0.025` / `0.042`) and moon (`0.030` / `0.048`) lights, a pitch-dark eclipsed moon with a thin blood-amber corona ring, renderer exposure `0.84` desktop / `0.94` mobile. The held *Gasera* (`lanternPoint` `1.95`/`2.35`, `lanternSpot` `2.85`/`3.5`) is the primary light; props that used to glow (name signs, lore pages, sari-sari sachets) are now lit `MeshStandardMaterial`s so they only appear inside the beam
+- **4-layer eclipse night sky**: smooth `1024x512` nebula sky dome with faint Milky Way wash (`sRGBEncoding`), `320` + `55` soft twinkling 3D `Points` stars (`sc.userData.twinkleStars`), cratered 1995 total lunar eclipse with wispy filigree blood-amber corona & diamond-ring flare (`sc.userData.eclipseCorona`), and slow drifting storm clouds (`sc.userData.skyClouds`) above pitch-dark `0x000102` ground/fog (`0.072` desktop / `0.062` mobile), very low hemisphere (`0.025` / `0.042`) and moon (`0.030` / `0.048`) lights, exposure `0.84` / `0.94`.
+- **Earned Map & Town NPCs**: Player no longer starts with *Mapa ng Tao-Gila*. Navigate via overhead wires, compass, signposts, and 3 interactive 3D Spirit NPCs (**Mang Berto**, **Titser Elena**, **Lola Ising's Echo**), then claim Aling Nena's hand-drawn map on the first Sari-Sari Store visit (`#btn-claim-map` or automatic safety-net handoff).
+- **Overworld 3D Monsters & Characters**: Sculpted 3D rigs replace static 2D posters (`scenes_battle.js`): perched Kapre in the Balete, rooftop Manananggal at Lumang Kapilya, Bamboo Tikbalang apparition, 3D Aling Nena behind the store *rehas*, 3D battle monsters, and zero-extra-context 3D jumpscares (`clearDepth()`).
 - Non-linear barangay road network (Central Spine + West Bamboo Loop + East Chapel/Creek Loop) with gravel speckles and cart-ruts so paths read inside the *Gasera* pool but stay black outside it
 - **Streetlights**: only 2 working lamps (Central Plaza Signpost + dying sputtering Northern Crossroads lamp)
 - **Poste & wires**: 18 weathered utility poles (2 lit + 16 unlit, `sc.userData.poleCount`) connected by sagging catenary power lines (one merged `cableMesh`, dual lines per span), service drops into 5 houses, rusty pole transformers, three snapped dangling cables, and a spark at the Northern Crossroads pole (`G.snd('spark')`)
@@ -341,6 +343,7 @@ The Diwata is the **final boss**. She has:
 - [x] **3D Engine Core** (engine.js) — State machine, `localStorage` checkpoints (`taoGilaSave_v2`), Web Audio synthesis (jumpscare, heartbeat, thunder, baby cry, lantern, shrine, crickets), procedural textures (`woodTex`, `sawaliTex`, `plasterTex`, `yeroTex`, `barkTex`, `glowTex`)
 - [x] **Bedroom Scene** (scenes_bedroom.js) — Sawali walls, volumetric moonlight shaft + dust motes, hidden window scare figure, *Gasera* + Coin + Map acquisition
 - [x] **Non-Linear Barangay Town** (scenes_town.js) — Central Plaza (wishing well & 4-way signpost), West Bamboo Grove, East Chapel & Graveyard, NW Barrio School (creaking swing), NE Creek & Giant Balete Tree, 4 Mansion Ritual Braziers, 7 *Talaarawan* Lore Pages, 4 Candle Shrines
+- [x] **Narrative, Earned Map & Full 3D Overhaul** — Rewrote storyline around "Ang Utang ng 1995" (Lola Ising voicemail, handwritten note, guardian human tragedies, 3 endings); removed free bedroom map in favor of 3 Town Spirit NPCs + Aling Nena's Sari-Sari handoff; upgraded 4-layer eclipse night sky (nebula dome, twinkling `Points` stars, cratered filigree corona, drifting clouds); built sculpted 3D monster rigs, 3D Aling Nena, 3D Spirit NPCs, and zero-extra-context 3D jumpscares in `scenes_battle.js`
 - [x] **Eclipse Darkness, Props & Sitsit Fix** — Darker 1995-eclipse atmosphere (`0x000102`, fog `0.072`/`0.062`), non-looping sitsit (one call per 300s), rebuilt Filipino trees, 18 connected utility poles with sagging wires and a sparking snapped cable, boulders, bamboo fences, carts and yard props, with trees/rocks/poles as solid obstacles
 
 - [x] **Dark Atmosphere & Mobile Calibration** — Restored pitch-dark night baseline (`0x010204`), cut streetlamps by ~90% (18 → 2 sparse working lamps + 10 unlit dead utility poles), added bedroom *Gasera* pickup light, and calibrated `G.isMobile` startup detection, portrait/landscape FOV + held *Gasera* frustum framing (`calibrateViewport`), and mobile battle/store/Gasera touch layouts
