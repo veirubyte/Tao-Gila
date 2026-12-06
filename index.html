@@ -11,7 +11,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Creepster&family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
     
     <!-- Stylesheets -->
-    <link rel="stylesheet" href="css/prologue.css">
+    <link rel="stylesheet" href="css/prologue.css?v=20261206b">
 </head>
 <body>
     
@@ -33,19 +33,33 @@
         <!-- Phone Screen Interface (Appears when picked up) -->
         <div class="phone-screen-overlay hidden" id="phone-screen">
             <div class="landscape-phone-frame" id="phone-frame">
-                <div class="power-button" id="power-button"></div>
+                <div class="power-button" id="power-button" title="Power Button"></div>
                 <div class="phone-notch">
+                    <div class="speaker-slit"></div>
                     <div class="camera-lens"></div>
                 </div>
-                <!-- Loading Animation -->
-                <div class="loading-spinner hidden" id="loading-spinner"></div>
-                <div class="message-container" id="message-container" style="opacity: 0; transition: opacity 0.5s;">
-                    <span id="typed-message"></span><span class="cursor" id="message-cursor">_</span>
-                </div>
-                <div class="name-input-container hidden" id="name-input-container">
-                    <p class="name-prompt">What is your name?</p>
-                    <input type="text" id="player-name-input" maxlength="20" autocomplete="off" spellcheck="false" placeholder="Enter your name..." />
-                    <button id="name-submit-btn">Confirm</button>
+                <div class="phone-home-bar" aria-hidden="true"></div>
+                <div class="phone-display" id="phone-display">
+                    <div class="phone-status-bar hidden" id="phone-status-bar">
+                        <span class="status-left"><span class="sig-bars"><i></i><i></i><i></i><i></i></span> NO SERVICE</span>
+                        <span class="status-center">11:58 PM</span>
+                        <span class="status-right">OCT 31 &bull; <span class="bat-low">4%</span></span>
+                    </div>
+                    <div class="phone-body">
+                        <!-- Loading Animation -->
+                        <div class="loading-spinner hidden" id="loading-spinner"></div>
+                        <div class="message-container" id="message-container" style="opacity: 0; transition: opacity 0.5s;">
+                            <div class="voicemail-header">UNSENT DRAFT &bull; LOLA ISING</div>
+                            <div class="voicemail-divider"></div>
+                            <p class="voicemail-body"><span id="typed-message"></span><span class="cursor" id="message-cursor">_</span></p>
+                        </div>
+                        <div class="name-input-container hidden" id="name-input-container">
+                            <p class="name-prompt">What is your name?</p>
+                            <input type="text" id="player-name-input" maxlength="20" autocomplete="off" spellcheck="false" placeholder="Enter your name..." />
+                            <button id="name-submit-btn">Confirm</button>
+                        </div>
+                    </div>
+                    <div class="phone-footer-meta hidden" id="phone-footer-meta">SITIO TAO-GILA BOUNDARY &bull; DRAFT SAVED</div>
                 </div>
             </div>
             <div class="proceed-prompt hidden" id="turn-on-prompt" style="pointer-events: none;">Press the top button to turn on</div>
@@ -56,6 +70,6 @@
     <!-- Final Glitch / Flash Overlay -->
     <div class="flash-overlay" id="flash"></div>
 
-    <script src="js/prologue.js"></script>
+    <script src="js/prologue.js?v=20261206b"></script>
 </body>
 </html>

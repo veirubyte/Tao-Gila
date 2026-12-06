@@ -208,6 +208,26 @@
         [800,1200,1600].forEach(function(fr,i){o=c.createOscillator();o.type='sine';o.frequency.value=fr;
         g=c.createGain();var t=now+i*0.1;g.gain.setValueAtTime(0.15,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.2);
         o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+0.2);});
+      } else if (type==='coin_beam') {
+        [1760, 2640].forEach(function(fr, idx){
+          o=c.createOscillator(); o.type='sine'; o.frequency.setValueAtTime(fr, now);
+          g=c.createGain(); g.gain.setValueAtTime(idx?0.09:0.14, now); g.gain.exponentialRampToValueAtTime(0.001, now+0.48);
+          o.connect(g); g.connect(c.destination); o.start(now); o.stop(now+0.5);
+        });
+        [440, 554.37, 659.25, 880].forEach(function(fr, idx){
+          o=c.createOscillator(); o.type='triangle'; o.frequency.setValueAtTime(fr, now+idx*0.025);
+          o.frequency.exponentialRampToValueAtTime(fr*1.04, now+0.55);
+          g=c.createGain(); g.gain.setValueAtTime(0.001, now+idx*0.025);
+          g.gain.linearRampToValueAtTime(0.11, now+idx*0.025+0.04);
+          g.gain.exponentialRampToValueAtTime(0.001, now+0.62);
+          o.connect(g); g.connect(c.destination); o.start(now+idx*0.025); o.stop(now+0.64);
+        });
+        b=c.createBuffer(1, c.sampleRate*0.38, c.sampleRate); d=b.getChannelData(0);
+        for(var i=0;i<d.length;i++) d[i]=Math.random()*2-1;
+        s=c.createBufferSource(); s.buffer=b; f=c.createBiquadFilter(); f.type='bandpass';
+        f.frequency.setValueAtTime(2800, now); f.frequency.exponentialRampToValueAtTime(750, now+0.36); f.Q.value=1.8;
+        g=c.createGain(); g.gain.setValueAtTime(0.24, now); g.gain.exponentialRampToValueAtTime(0.001, now+0.38);
+        s.connect(f); f.connect(g); g.connect(c.destination); s.start(now);
       } else if (type==='wrong') {
         o=c.createOscillator();o.type='square';o.frequency.setValueAtTime(400,now);o.frequency.exponentialRampToValueAtTime(100,now+0.3);
         g=c.createGain();g.gain.setValueAtTime(0.2,now);g.gain.exponentialRampToValueAtTime(0.001,now+0.3);
@@ -375,14 +395,24 @@
   }
 
   /* ---------- DIALOGUE ---------- */
-  var typeTimer = null, typeIsTyping = false, typeCB = null;
+  var typeTimer = null, typeIsTyping = false, typeCB = null, typeEl = null, typeFullText = '';
   function typeWrite(el, text, spd, cb) {
     if (!el) return;
-    if (typeTimer) clearTimeout(typeTimer); typeIsTyping=true; typeCB=cb; el.textContent=''; var i=0;
+    if (typeTimer) clearTimeout(typeTimer);
+    typeEl = el; typeFullText = text; typeIsTyping = true; typeCB = cb; el.textContent = ''; var i = 0;
     (function tick(){ if(i<text.length){ var ch=text.charAt(i); el.textContent+=ch; i++;
-      snd('type'); var delay=spd+(Math.random()*20); if(ch==='.')delay=260;else if(ch===','||ch==='?')delay=160;
-      typeTimer=setTimeout(tick,delay);} else { typeIsTyping=false; if(typeCB){var c=typeCB;typeCB=null;c();} }
+      snd('type'); var delay=spd+(Math.random()*18); if(ch==='.')delay=240;else if(ch===','||ch==='?')delay=140;
+      typeTimer=setTimeout(tick,delay);} else { typeIsTyping=false; typeTimer=null; if(typeCB){var c=typeCB;typeCB=null;c();} }
     })();
+  }
+  function isTyping() { return typeIsTyping; }
+  function finishTypeWrite() {
+    if (!typeIsTyping) return false;
+    if (typeTimer) { clearTimeout(typeTimer); typeTimer = null; }
+    if (typeEl) typeEl.textContent = typeFullText;
+    typeIsTyping = false;
+    if (typeCB) { var c = typeCB; typeCB = null; c(); }
+    return true;
   }
 
   /* ---------- HUD ---------- */
@@ -397,6 +427,15 @@
     if(hudGasera) hudGasera.classList.toggle('hidden',!hasLantern);
     var hm=$('hud-map'); if(hm) hm.classList.toggle('hidden',!hasMap);
     if(hudCompass) hudCompass.classList.toggle('hidden', state!==S.TOWN_WALK && state!==S.TOWN_NEAR);
+    var tch = $('town-controls-hint');
+    if (tch) {
+      var showTch = (state === S.TOWN_WALK || state === S.TOWN_NEAR) && !isMobileInit;
+      tch.classList.toggle('hidden', !showTch);
+      if (showTch) {
+        tch.innerHTML = '<kbd>WASD</kbd> Walk &bull; <kbd>F</kbd> Gasera &bull; <kbd>J</kbd> Journal' +
+          (hasMap ? ' &bull; <span style="color:var(--gold);"><kbd>M</kbd> Toggle Map</span>' : '');
+      }
+    }
   }
   function showHUD() { if(hud){hud.classList.remove('hidden');updateHUD();} }
   function takeDmg(n) {
@@ -587,95 +626,95 @@
       id:'tikbalang', name:'Tikbalang — Mang Teban', hp:3, img:'assets/monsters/tikbalang.png',
       loc:'Bahay ni Mang Teban', curse:'scramble',
       curseHint:"CURSE — Guni-Guni: Your vision scrambles during the dodge!",
-      open:"Hooves thunder through the bamboo... Thirty years I kept travelers lost in this grove so none would wake the Pact. Step no closer, bata!",
+      open:"Tabi... You crossed the boundary stones, child. Thirty rains I turned every stranger's footsteps backward through these bamboo stalks. Why does your lamp smell like Ising's house?",
       dmg:[
-        "Argh! That 1995 bronze... wait—Lola Ising's grandchild?! Why carry MY curse's brass back here?",
-        "Stop! The thorns only twist deeper around the paths... I swore to Ising I'd never let you turn back!",
-        "My chest burns... You really grew up, apo! Break this bridle!"
+        "That 1995 brass... Wait. I carried a burning infant wrapped in Ising's blanket down this very mud trail.",
+        "Don't look at my face, apo. The bridle pulls tighter whenever someone speaks my human name.",
+        "Strike once more... My knees are tired of running these dark loops."
       ],
       taunt:[
-        "Turn your shirt inside out! Even you cannot untangle thirty years of mist!",
-        "Back to the bamboo with your memories! The Diwata hears every step!",
-        "Ising paid in tears so you'd stay far away from Sitio Tao-Gila!"
+        "Turn your collar inside out—every trail in Tao-Gila bends back to me.",
+        "Go back to the highway while your breath is still warm.",
+        "The bamboo listens to her, bata. Even your shadow loses north out here."
       ],
-      death:"*The hooves fall still as Mang Teban exhales gently.* 'Salamat, anak... Tell Aling Nena my saw and bolo can finally rest. Take my seal.'",
+      death:"The rope around my throat finally slackens... Salamat, anak. Tell Nena my saw and bolo can rest under the stairs. Take my seal.",
       color:0x8b1a00
     },
     tiyanak:{
       id:'tiyanak', name:'Tiyanak — Bunso Lukas', hp:3, img:'assets/monsters/tiyanak.png',
       loc:'Abandoned Barrio School', curse:'decoy',
       curseHint:"CURSE — Mimicry: Avoid the crimson skull decoy tile during dodge!",
-      open:"...Ate? Kuya? Did Tito Teban come back for the bell? [jaw splits wide] NO ONE LEAVES ROOM 3 ALONE!",
+      open:"Ate...? Kuya...? The floodwater is creeping under the classroom door. Come sit at Desk Three before the bell rings.",
       dmg:[
-        "[sobbing fades] Stop! ...Wait, you remember sharing calamansi candy under the chalkboard before the storm...?",
-        "Please—don't look at what the darkness turned me into! Only eight years old and still stuck on October 31!",
-        "Mama said wait till morning... Why did the morning never come?!"
+        "Stop shining that coin at me... Wait—you are the child Lola Ising hid beneath her raincoat...",
+        "Mama promised someone would fetch us once the bridge was mended. Why did nobody come for thirty Octobers?",
+        "It is so cold beneath the floorboards, po. Please don't leave me in the dark again."
       ],
       taunt:[
-        "[cackles] You still fall for a child's cry just like the night of the storm!",
-        "Pick the wrong desk and stay in Seat 3 with me!",
-        "Look away! Look away before the coin burns my eyes!"
+        "You came closer because a child was crying—they always do.",
+        "Wrong step, kuya. Nobody gets dismissed from Room Three.",
+        "Put out that Gasera! The light burns my eyes!"
       ],
-      death:"*A small marble rolls to the floor as Lukas's shadow fades into silver mist.* 'I wasn't scared anymore when you held the lamp... Here is my seal.'",
+      death:"The rain outside the window finally stopped... Keep my glass marble safe, ha? Here—take the schoolhouse seal.",
       color:0x336633
     },
     manananggal:{
       id:'manananggal', name:'Manananggal — Kapatid Clara', hp:4, img:'assets/monsters/manananggal.png',
       loc:'Lumang Kapilya', curse:'drain',
       curseHint:"CURSE — Blood Hunger: Shorter dodge timer; misses heal her +1 HP!",
-      open:"I sang the Pasyon over your feverish crib before the floodwalls broke... Now my torn halves feed on the silence beneath this altar!",
+      open:"No novena rises past that black moon anymore. Stay beneath the rafters, child—thirty years without dawn leaves an awful hunger under this roof.",
       dmg:[
-        "Silver and salt scorch like holy water—ahhh! You still remember the hymn I taught you!",
-        "My wings tear like dried palms! Strike harder, anak—burn away thirty years of hunger!",
-        "Wait... Ising's shawl! Did my prayers actually carry you across the highway?!"
+        "Salt and warm brass... Panginoon ko, I know those eyes. I sang the Pasyon beside your cradle when the fever took you.",
+        "Burn this hunger out of me, anak. Don't pity what the eclipse tore in half.",
+        "Did Ising truly make it across the swollen creek with you that night?"
       ],
       taunt:[
-        "The chapel bells rusted shut! Let my wings warm on a living pulse!",
-        "Every stumble feeds my curse—pray faster, little one!",
-        "Four names signed the choir book so one child could wake up in a clean bed!"
+        "The wax on the altar ran dry long ago—only living pulse warms these stones.",
+        "Your heartbeat echoes louder than the rusted chapel bell.",
+        "Four of us knelt in the mud so one small child could see November morning."
       ],
-      death:"*Folded wings settle over the altar as Kapatid Clara whispers Amen.* 'May the bells ring for sunrise at last. Take the third seal.'",
+      death:"Pull the shawl over my shoulders, apo... For the first time since ninety-five, the choir loft is quiet. Take my seal.",
       color:0x770022
     },
     kapre:{
       id:'kapre', name:'Kapre — Mang Kanor', hp:4, img:'assets/monsters/kapre.png',
       loc:"Fisherman's Shack", curse:'smoke',
       curseHint:"CURSE — Balete Smoke: Rolling tobacco smoke veils dodge tiles!",
-      open:"Tabi-tabi po... Didn't your lola teach you respect under my Balete? Your fever broke on my wooden banca thirty years ago tonight!",
+      open:"Tabi-tabi po. Nobody steps across these Balete roots unannounced. The last living soul I let pass this creek was old Ising clutching a fevered infant.",
       dmg:[
-        "Hah... steady hand holding that Gasera. Thirty years later and you still have Ising's stubborn eyes.",
-        "That 1995 piso carries a heavy debt, anak. Think you can bear the weight all four of us shouldered?",
-        "Good throw! Smoke clears when somebody finally remembers our names!"
+        "Steady wrist on that peso... Hmph. You have Ising's stubborn jaw after all.",
+        "Heavy metal, isn't it? Four neighbors signed their evenings away on that little coin.",
+        "The smoke is finally parting around the branches. Finish the throw, bata."
       ],
       taunt:[
-        "Lost in the ash already, bata? The creek rises higher when you panic!",
-        "If only you'd brought rolled Tabako for an old boatman's nerves!",
-        "Should have stayed in the city and let old Kanor rot in peace!"
+        "Choking on dry ash already? Respect the old tree when the wind shifts.",
+        "A wise visitor brings rolled tabako before waking an old boatman.",
+        "You had a whole life out in the sun—foolish child, walking back into the fog."
       ],
-      death:"*Kanor's cigar falls dark against the roots as he nods with quiet pride.* 'We rowed you out so you'd live—never forget that. Take my seal to the Mansion.'",
+      death:"My cigar has gone cold at last... We rowed you out so you would live, apo. Take this fourth seal up the hill and end it.",
       color:0x445511
     },
     diwata:{
       id:'diwata', name:'Diwata ng Dilim', hp:6, img:'assets/monsters/diwata.png',
       loc:'The Stick Mansion', isBoss:true, curse:'diwata',
       curseHint:"BOSS — Eclipse Pact: 15% Coin Edge chance! Blood Eclipse below 4 HP!",
-      open:"Four broken seals... So the fever-child returns to settle October 31, 1995. Teban, Clara, Lukas, and Kanor bought YOUR breath with their names. Step forward and pay the interest.",
+      open:"Four seals broken... So the fevered infant walks back into my valley on two legs. Teban, Clara, Lukas, and Kanor traded their tomorrows for your breath. Have you come to return what is mine?",
       dmg:[
-        "A mortal coin scarred my crown? Gratitude bites sharper than steel!",
-        "Those four knelt willingly beneath this eclipse so a stranger's grandchild would live!",
-        "Every ledger ink-stroke binds Tao-Gila to eternity—yet you refuse to look away!",
-        "Ising's blood remembers... Even thirty years apart, love outlasts fear!",
-        "No! The October 1995 pact cannot crack like brittle glass!"
+        "You turn my own brass against its maker? Bold, for a life bought on credit.",
+        "They knelt willingly on my wet steps in ninety-five. Not one of them wept when the sun went black.",
+        "Thirty years of quiet obedience—and one mortal lantern dares crack the ink?",
+        "Ising's blood refuses to forget. Even ash remembers who kept it warm.",
+        "Impossible. A bargain etched in eclipse stone does not fracture."
       ],
       taunt:[
-        "Heads spared your infancy; Tails demands their bones forever!",
-        "Why fight for ghosts whose names the textbooks already forgot?",
-        "Drop the lantern, survivor—the darkness belongs to you now!"
+        "Heads spared your cradle; Tails keeps their bones beneath my roots.",
+        "The living world paved over Tao-Gila decades ago. Nobody outside remembers their names.",
+        "Set down the Gasera, debtor. The dark is gentler when you stop fighting it."
       ],
-      phase2:"Enough reverence! Let the Blood Eclipse swallow your Gasera and shatter their names forever!",
-      death:"*Her obsidian crown fractures into embers.* 'You carried their memory back through the storm... The ledger awaits inside the chest. Shatter it to free them—or pocket the coin and walk away alone.'",
+      phase2:"Look up at the black crown of the sky. Every breath you drew beyond that highway was borrowed from their graves.",
+      death:"My crown splits into cold ash... Open the iron chest behind me, child of Ising. Shatter the coin to give them sunrise—or slip it in your coat and leave them to the mist.",
       curseLine:"Fate bends against the debtor! Watch the edge!",
-      edge:"The coin balances on its rim between the living and the dead! Flip again!",
+      edge:"The peso stands trembling on its rim between the living and the dead. Toss it again.",
       color:0x3b0055
     }
   };
@@ -708,43 +747,43 @@
       id:'lore_1', x:2.4, z:13.0,
       title:"I. Gabi ng Lagnat (Lola Ising's Note)",
       date:'Oktubre 31, 1995',
-      text:"Rain swallowed every dirt path when your fever spiked past midnight. Four neighbors carried torches onto the Mansion steps to strike the Diwata's bargain—buying time for Lola Ising to carry you beyond the flooded creek. Keep your Gasera raised ([F]); its light forces wandering shadows back into the fog."
+      text:"Rain swallowed every dirt path when your fever spiked past midnight. Four neighbors carried torches onto the Mansion steps to strike the Diwata's bargain—buying time for me to carry you beyond the flooded creek. Hold your Gasera flame high when shadows gather near the bamboo."
     },
     {
       id:'lore_2', x:-2.6, z:-23.0,
       title:"II. Talaan ng Sari-Sari (Aling Nena's Ledger)",
       date:'Nobyembre 1, 1995',
-      text:"Only my sari-sari corner kept a wicked lamp lit when the eclipse refused to lift. Four seals lock the Stick Mansion gates—Mang Teban in the west bamboo, Kapatid Clara at Lumang Kapilya, little Lukas in Room 3, and Mang Kanor by the creek. Follow the wires east to my stall if you need a map, salt, or blessings."
+      text:"Only my sari-sari corner kept an oil wick burning when the eclipse refused to lift. Four seals lock the Stick Mansion gates—Mang Teban in the west bamboo, Kapatid Clara at Lumang Kapilya, little Lukas in Room 3, and Mang Kanor by the creek. Follow the wires east to my stall for my map and supplies."
     },
     {
       id:'lore_3', x:-28.0, z:-33.0,
       title:'III. Pangako sa Kawayan (Mang Teban)',
       date:'Nobyembre 3, 1995',
-      text:"I carried Ising's bundle through the bamboo until my knees gave out, then turned back to face the hoofbeats behind us. The guni-guni twists your eyes mid-dodge—breathe, track the numbers from one upward, and never click blindly."
+      text:"I carried Ising's bundle through the bamboo until my knees gave out, then turned back to face what was following us. Whenever the path seems to twist in circles, steady your breathing and count every step from the beginning."
     },
     {
       id:'lore_4', x:39.0, z:-56.0,
       title:'IV. Kumpisal sa Altar (Kapatid na Clara)',
       date:'Nobyembre 5, 1995',
-      text:"I locked the chapel shutters and sang Pasyon until my voice tore in two. Whenever a wanderer stumbles while dodging, her hunger drinks life back. Scatter Aling Nena's Asin at Bawang ([3]) so the 1995 piso strikes before she feeds."
+      text:"I barred the chapel shutters and sang Pasyon until my voice tore in two. Silence turns the blood cold inside these walls, and every hesitation feeds the hunger in the loft. Keep Aling Nena's blessed asin and bawang close before you light the nave."
     },
     {
       id:'lore_5', x:-30.0, z:-86.0,
       title:'V. Liham ni Titser Elena (Bunso Lukas)',
       date:'Nobyembre 7, 1995',
-      text:"Little Lukas hid his glass marble inside Desks 3 and promised not to cry while Ising crossed the bridge. Now the Tiyanak mimics his voice—even planting a cursed red skull tile during battle dodges. Never touch what hides behind innocence."
+      text:"Little Lukas hid his glass marble inside Desk Three and promised not to cry while Ising crossed the wooden bridge. Now something wearing his voice weeps in the dark room—offering false warmth and cruel decoys. Never answer what cries behind locked shutters."
     },
     {
       id:'lore_6', x:26.0, z:-92.0,
       title:'VI. Huling Bangka sa Balete (Mang Kanor)',
       date:'Nobyembre 9, 1995',
-      text:"Kanor rowed Ising and the sick child across the black water with a rolled tabako between his teeth, then sat under the Balete to pay his share. Burning Tabako ([4]) clears his blinding smoke and steadies your hands in combat."
+      text:"Kanor rowed Ising and the sick child across the black creek with rolled tabako between his teeth, then sat beneath the Balete roots to honor his share. Freshly lit tabako smoke calms the old boatman's ash before his shadow closes in."
     },
     {
       id:'lore_7', x:-3.5, z:-124.0,
       title:'VII. Utang na Loob (Thirty Years Later)',
       date:'Oktubre 31, Kasalukuyan',
-      text:"The ink on this torn page is still wet—YOUR own handwriting from tonight. Lola Ising passed before dawn, whispering four names: Teban, Clara, Lukas, and Kanor. Open the Stick Mansion chest and choose: break the 1995 coin to free them all, or slip its power into your pocket and walk away alone."
+      text:"The ink on this torn page is still wet—your own handwriting from tonight. Lola Ising passed before dawn, whispering four names: Teban, Clara, Lukas, and Kanor. Open the Stick Mansion chest and settle what October 1995 left unfinished."
     }
   ];
 
@@ -885,7 +924,7 @@
 
     // Functions
     ac:ac, unlockAudio:unlockAudio, snd:snd, setAmbient:setAmbient, setTownAmbience:setTownAmbience,
-    typeWrite:typeWrite, updateHUD:updateHUD, showHUD:showHUD, takeDmg:takeDmg, heal:heal,
+    typeWrite:typeWrite, isTyping:isTyping, finishTypeWrite:finishTypeWrite, updateHUD:updateHUD, showHUD:showHUD, takeDmg:takeDmg, heal:heal,
     woodTex:woodTex, sawaliTex:sawaliTex, plasterTex:plasterTex, yeroTex:yeroTex, barkTex:barkTex, glowTex:glowTex,
     foliageTex:foliageTex, rockTex:rockTex, bambooTex:bambooTex,
     cacheDom:cacheDom, generateNotePaper:generateNotePaper,

@@ -464,9 +464,9 @@
       return origTypeWrite.call(G, el, text, spd, cb);
     };
 
-    var coinPs = document.querySelectorAll('#coin-acquired-ui p');
-    if (coinPs && coinPs.length > 1) {
-      coinPs[1].innerHTML = 'Follow the overhead wires to the Plaza and seek a survivor\'s lantern. Tap <span style="color:var(--gold);">🏮</span> to flare your Gasera and <span style="color:var(--gold);">📜</span> for your Talaarawan journal.';
+    var coinDescEl = document.getElementById('coin-acquired-desc');
+    if (coinDescEl) {
+      coinDescEl.innerHTML = 'Follow the overhead wires east to find a survivor\'s lamp. Tap <span style="color:var(--gold);">🏮</span> to raise your Gasera and <span style="color:var(--gold);">📜</span> for your Talaarawan journal.';
     }
 
     // Map acquired UI text

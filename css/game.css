@@ -56,7 +56,7 @@ html, body { width:100%; height:100%; overflow:hidden; background:#000; user-sel
 @keyframes bounceD { 0%,100%{transform:translateY(0)} 50%{transform:translateY(12px)} }
 
 /* HUD */
-#hud { position:fixed; top:0; left:0; right:0; display:flex; justify-content:space-between; align-items:center; padding:14px 22px; z-index:50; pointer-events:none; font-family:var(--pixel); font-size:15px }
+#hud { position:fixed; top:0; left:0; right:0; display:flex; justify-content:space-between; align-items:center; padding:14px 22px; z-index:50; pointer-events:none; font-family:var(--pixel); font-size:15px; color:var(--bone); }
 #hud.hidden { display:none }
 #hud-left, #hud-right { display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
 .hrt { display:inline-block; font-size:14px; transition:all .3s ease }
@@ -68,7 +68,13 @@ html, body { width:100%; height:100%; overflow:hidden; background:#000; user-sel
 #hud-gasera { color:var(--orange); transition:text-shadow .2s, color .2s; pointer-events:auto; cursor:pointer; }
 #hud-gasera.flaring { color:#fff; text-shadow:0 0 14px var(--gold), 0 0 26px var(--orange); }
 #hud-gasera.cooldown { opacity:0.55; }
-.hint-sm-inline { font-size:11px; opacity:0.65; }
+#hud-map { color:var(--gold); text-shadow:0 0 10px rgba(255,204,0,.55); pointer-events:auto; cursor:pointer; padding:2px 8px; border:1px solid rgba(255,204,0,.35); border-radius:4px; background:rgba(20,12,4,.68); transition:all .25s ease; }
+#hud-map:hover { border-color:var(--gold); background:rgba(60,36,8,.82); box-shadow:0 0 12px rgba(255,204,0,.38); }
+#hud-map.map-pulse { animation:mapBadgePulse 0.9s ease-in-out 5; }
+@keyframes mapBadgePulse { 0%,100%{transform:scale(1);box-shadow:0 0 8px rgba(255,204,0,.3);} 50%{transform:scale(1.14);box-shadow:0 0 22px rgba(255,204,0,.85);} }
+#town-controls-hint { position:fixed; bottom:14px; left:18px; font-family:var(--pixel); font-size:12px; color:rgba(232,220,200,0.78); background:rgba(0,0,0,0.68); border:1px solid rgba(212,163,115,0.24); padding:6px 12px; border-radius:4px; pointer-events:none; letter-spacing:0.5px; }
+#town-controls-hint kbd { background:rgba(255,204,0,0.88); color:#000; padding:1px 5px; border-radius:3px; font-family:var(--pixel); font-size:11px; font-weight:700; }
+.hint-sm-inline { font-size:11px; opacity:0.8; }
 #hud-charm { color:gold; text-shadow:0 0 10px rgba(255,215,0,.6); animation:charmP 2s infinite alternate }
 #hud-charm.hidden { display:none }
 @keyframes charmP { from{opacity:.7} to{opacity:1;text-shadow:0 0 15px rgba(255,215,0,.8)} }
@@ -95,32 +101,29 @@ html, body { width:100%; height:100%; overflow:hidden; background:#000; user-sel
 .cmp-mark.cardinal { color:var(--gold); font-weight:bold; }
 
 /* Note UI */
-#note-ui { position:absolute; inset:0; z-index:15; display:flex; flex-direction:column; align-items:center; justify-content:center; transition:opacity .6s ease; background:transparent; pointer-events:none; }
+#note-ui { position:absolute; inset:0; z-index:15; display:flex; flex-direction:column; align-items:center; justify-content:center; transition:opacity .6s ease; background:radial-gradient(ellipse at center, rgba(0,0,0,0.48) 0%, rgba(0,0,0,0.82) 100%); pointer-events:none; }
 #note-ui.hidden { display:none !important }
 #note-paper {
-  max-width:580px; width:82%;
-  /* aspect ratio matches the generated note image */
-  aspect-ratio: 3/2;
-  padding:0;
-  color:#2a1a0a;
-  font-family:var(--mono); font-style:italic; font-size:clamp(.85rem, 1.7vw, 1.1rem); line-height:1.8;
-  background-size:contain;
-  background-position:center;
-  background-repeat:no-repeat;
-  border-radius:0;
-  box-shadow:none;
-  transform:none;
-  border:none;
-  /* hide the text — the note image already contains the text visually */
-  overflow:hidden;
-  pointer-events:none;
+  width: min(600px, 90vw);
+  height: min(600px, 74vh);
+  max-width: 600px;
+  aspect-ratio: 1 / 1;
+  padding: 0;
+  color: #2a1a0a;
+  font-family: var(--mono); font-style:italic; font-size:clamp(.85rem, 1.7vw, 1.1rem); line-height:1.8;
+  background-size: contain;
+  background-position: center;
+  background-repeat: no-repeat;
+  border-radius: 0;
+  box-shadow: none;
+  filter: drop-shadow(0 20px 42px rgba(0,0,0,0.92));
+  transform: none;
+  border: none;
+  /* hide the text — the tattered note image itself contains the handwritten note */
+  overflow: hidden;
+  pointer-events: none;
 }
-/* Display readable text over aged paper background */
-#note-paper p {
-  display:block !important; padding:34px 40px; color:#241509;
-  font-family:var(--mono); font-size:clamp(0.88rem, 1.55vw, 1.08rem); line-height:1.62;
-  text-shadow:0 1px 0 rgba(255,245,220,0.45);
-}
+#note-paper p { display: none !important; }
 #note-paper .cursor { display:none; }
 #note-dismiss { margin-top:20px; font-family:var(--pixel); font-size:18px; color:var(--gold); text-shadow:0 0 15px var(--gold); letter-spacing:3px; animation:floatY 2s ease-in-out infinite; cursor:pointer; pointer-events:auto }
 #note-dismiss.hidden { display:none }
@@ -137,15 +140,16 @@ html, body { width:100%; height:100%; overflow:hidden; background:#000; user-sel
 #battle-ui.hidden { display:none !important }
 #monster-area { position:absolute; top:2.5%; left:50%; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center }
 #monster-frame { display:none !important; }
-#battle-coin-wrap { transition:top 0.35s ease, bottom 0.35s ease, right 0.35s ease, width 0.35s ease, height 0.35s ease, opacity 0.3s ease; }
+#battle-coin-wrap { transition:top 0.35s ease, bottom 0.35s ease, right 0.35s ease, width 0.35s ease, height 0.35s ease, opacity 0.3s ease, filter 0.2s ease; }
 #battle-coin-wrap.idle-coin { top:auto !important; bottom:26%; right:4%; left:auto !important; transform:none !important; width:110px !important; height:110px !important; opacity:0.88; }
+#battle-coin-wrap.beam-firing { filter:drop-shadow(0 0 28px #ffcc33) brightness(1.35); }
 #monster-img { width:100%; height:100%; object-fit:cover; filter:brightness(.8) contrast(1.2); transition:filter .3s }
 #monster-img.hit { filter:brightness(2) contrast(2) hue-rotate(180deg) }
 #monster-hp { display:flex; gap:8px; margin-top:10px }
 .mh { font-size:1.2rem; transition:all .3s }
 .mh.alive { color:var(--mahogany); text-shadow:0 0 10px var(--mahogany) }
 .mh.dead { color:#333 }
-#monster-name { font-family:var(--title); font-size:clamp(2.5rem,5vw,4rem); color:var(--mahogany); text-shadow:0 0 20px var(--mahogany); margin-top:5px; letter-spacing:3px; font-weight:normal; }
+#monster-name { font-family:var(--title); font-size:clamp(2.1rem,4.2vw,3.2rem); color:var(--mahogany); text-shadow:0 0 20px var(--mahogany); margin-top:5px; letter-spacing:2px; font-weight:normal; white-space:nowrap; }
 #monster-curse-banner { margin-top:6px; font-family:var(--pixel); font-size:clamp(10px, 1.3vw, 13px); color:var(--orange); background:rgba(92,26,6,0.65); border:1px solid rgba(255,170,51,0.35); padding:4px 12px; border-radius:4px; letter-spacing:1px; text-align:center; max-width:90vw; }
 #monster-curse-banner:empty { display:none; }
 #battle-dialogue { position:absolute; bottom:25%; left:50%; transform:translateX(-50%); width:80%; max-width:700px; min-height:58px; padding:14px 22px; background:rgba(0,0,0,.82); border:1px solid rgba(255,255,255,.1); border-left:3px solid var(--mahogany); font-family:var(--mono); font-size:clamp(1.1rem,1.9vw,1.4rem); line-height:1.55; color:#ccc; pointer-events:auto }
@@ -617,7 +621,7 @@ body.is-mobile #battle-coin-wrap.idle-coin {
   transform: none !important;
   opacity: 0.85;
 }
-body.is-mobile #note-paper p { padding: 18px 20px; font-size: 0.85rem; line-height: 1.5; }
+body.is-mobile #note-paper p { display: none !important; }
 
 /* Store UI — compact 2-column grid */
 body.is-mobile #store-npc-portrait {
@@ -648,7 +652,8 @@ body.is-mobile .store-btn {
 
 /* Note UI — full width on mobile */
 body.is-mobile #note-paper {
-  width: 94%;
+  width: min(92vw, 72dvh);
+  height: min(92vw, 72dvh);
   max-width: none;
 }
 body.is-mobile #note-dismiss {

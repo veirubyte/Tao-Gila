@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=Pirata+One&family=Special+Elite&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/game.css">
+  <link rel="stylesheet" href="css/game.css?v=20261206b">
 </head>
 <body>
   <div id="game-container">
@@ -30,6 +30,7 @@
       <div id="prompt-building" class="hidden">
         <p class="building-msg"></p>
       </div>
+      <div id="town-controls-hint" class="hidden"></div>
     </div>
 
     <!-- HUD -->
@@ -69,11 +70,11 @@
     <div id="coin-acquired-ui" class="hidden" style="position:absolute; inset:0; z-index:20; display:flex; flex-direction:column; align-items:center; justify-content:center; background:rgba(0,0,0,0.92); transition:opacity 0.6s;">
       <h2 style="font-family:var(--title); font-size:50px; color:var(--gold); margin-bottom:10px; text-shadow:0 0 20px var(--gold);">Artifacts Acquired</h2>
       <div id="coin-spin-wrap" style="width:190px; height:190px; position:relative; margin:16px 0;"></div>
-      <p style="font-family:var(--mono); font-size:26px; color:var(--orange); max-width:700px; text-align:center; line-height:1.4; text-shadow:0 0 10px var(--orange); margin-bottom:10px;">
+      <p id="coin-acquired-items" style="font-family:var(--mono); font-size:26px; color:var(--orange); max-width:700px; text-align:center; line-height:1.4; text-shadow:0 0 10px var(--orange); margin-bottom:10px;">
         Barya ng Tadhana &bull; Gasera
       </p>
-      <p style="font-family:var(--mono); font-size:18px; color:#ccc; max-width:620px; text-align:center; margin-bottom:32px; line-height:1.5;">
-        Follow the overhead wires to the Plaza and seek a survivor's lantern to find your bearings. Press <kbd>F</kbd> to flare your Gasera and <kbd>J</kbd> for your Talaarawan.
+      <p id="coin-acquired-desc" style="font-family:var(--mono); font-size:18px; color:#ccc; max-width:620px; text-align:center; margin-bottom:32px; line-height:1.5;">
+        Flip the 1995 coin to banish what lurks in the mist. Follow the overhead wires east to find a survivor's lamp. Press <kbd>F</kbd> to raise your Gasera and <kbd>J</kbd> for your Talaarawan.
       </p>
       <div id="btn-continue-coin" style="font-family:var(--pixel); font-size:20px; color:var(--orange); cursor:pointer; letter-spacing:2px; animation:pulseA 1.5s infinite alternate;">[X] Continue</div>
     </div>
@@ -163,10 +164,10 @@
     </div>
 
     <!-- Map UI -->
-    <div id="map-ui" class="hidden" style="position:absolute; inset:0; z-index:18; display:flex; flex-direction:column; align-items:center; justify-content:center; background:rgba(0,0,0,0.92);">
-      <div class="map-parchment">
-        <canvas id="map-canvas" width="700" height="800" style="width:100%; height:auto; display:block; margin:0 auto;"></canvas>
-        <p class="hint-sm" style="position:relative; margin-top:15px; font-family:var(--pixel); color:rgba(255,255,255,0.4); left:auto; bottom:auto; transform:none;">Press <kbd>M</kbd> or <kbd>ESC</kbd> to close</p>
+    <div id="map-ui" class="hidden" style="position:fixed; inset:0; z-index:60; display:flex; flex-direction:column; align-items:center; justify-content:center; background:rgba(0,0,0,0.92);">
+      <div class="map-parchment" style="padding:12px 20px; width:min(700px, 94vw);">
+        <canvas id="map-canvas" width="700" height="800" style="width:auto; max-width:100%; max-height:78vh; height:auto; display:block; margin:0 auto;"></canvas>
+        <p id="btn-close-map" class="hint-sm" style="position:relative; margin-top:12px; font-family:var(--pixel); color:rgba(255,255,255,0.68); left:auto; bottom:auto; transform:none; pointer-events:auto; cursor:pointer;">Press <kbd>M</kbd> or <kbd>ESC</kbd> to close</p>
       </div>
     </div>
 
@@ -232,12 +233,12 @@
   <audio id="whisper-audio" src="assets/Video Project 4.m4a" preload="auto"></audio>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <script src="js/game/engine.js"></script>
-  <script src="js/game/scenes_bedroom.js"></script>
-  <script src="js/game/scenes_town.js"></script>
-  <script src="js/game/scenes_battle.js"></script>
-  <script src="js/game/horror_director.js"></script>
-  <script src="js/game/game_logic.js"></script>
-  <script src="js/game/mobile.js"></script>
+  <script src="js/game/engine.js?v=20261206b"></script>
+  <script src="js/game/scenes_bedroom.js?v=20261206b"></script>
+  <script src="js/game/scenes_town.js?v=20261206b"></script>
+  <script src="js/game/scenes_battle.js?v=20261206b"></script>
+  <script src="js/game/horror_director.js?v=20261206b"></script>
+  <script src="js/game/game_logic.js?v=20261206b"></script>
+  <script src="js/game/mobile.js?v=20261206b"></script>
 </body>
 </html>

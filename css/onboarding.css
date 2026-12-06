@@ -165,6 +165,7 @@ header {
     font-size: clamp(1rem, 1.5vw, 1.5rem);
     color: #a0a0b0;
     letter-spacing: 4px;
+    padding-left: 4px;
     margin-top: 10px;
     text-shadow: 0 0 5px rgba(255,255,255,0.3);
     min-height: 1.5em;
@@ -221,7 +222,7 @@ footer {
 .cyber-btn {
     pointer-events: auto;
     position: relative;
-    padding: 12px 36px;
+    padding: 12px 34px 12px 38px;
     background: transparent;
     border: 1px solid rgba(255, 255, 255, 0.3);
     color: #ffffff;

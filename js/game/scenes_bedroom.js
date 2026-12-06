@@ -160,10 +160,10 @@
     chG.position.set(0,0,1.2); chG.rotation.y=Math.PI; sc.add(chG);
 
     // 8. Note
-    var noteTex = new THREE.TextureLoader().load('assets/note_tattered.png');
+    var noteTex = new THREE.TextureLoader().load('assets/note_tattered.png?v=20261206b');
     noteTex.encoding = THREE.sRGBEncoding;
     noteTex.anisotropy = 16;
-    var note=new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.38), new THREE.MeshStandardMaterial({map:noteTex, roughness:0.8, metalness:0.1, transparent:true, alphaTest:0.1}));
+    var note=new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.46), new THREE.MeshStandardMaterial({map:noteTex, roughness:0.8, metalness:0.1, transparent:true, alphaTest:0.1}));
     note.rotation.x = -Math.PI/2;
     note.position.set(0.1, 0.801, -0.1);
     note.rotation.z = -0.05;

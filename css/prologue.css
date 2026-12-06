@@ -85,12 +85,14 @@ body {
     color: #666666; /* Dark grey */
     font-size: 0.85rem;
     letter-spacing: 4px;
+    padding-left: 4px;
     text-transform: uppercase;
     margin-bottom: 20px;
     opacity: 0; /* Initially hidden */
     pointer-events: none;
     text-shadow: none; /* No glow */
     transition: opacity 2s ease;
+    text-align: center;
 }
 
 .prompt-text.visible {
@@ -153,31 +155,31 @@ body {
 
 /* Landscape Phone Frame */
 .landscape-phone-frame {
-    width: 90vw;
-    max-width: 950px;
-    height: 45vw;
-    max-height: 450px;
-    background: #000;
-    border: 14px solid #1a1a1a;
-    border-radius: 40px;
+    width: min(860px, 90vw);
+    height: auto;
+    aspect-ratio: 19.5 / 9.4;
+    max-height: min(430px, 74vh);
+    background: radial-gradient(ellipse at center, #0d0c10 0%, #030305 100%);
+    border: 12px solid #18181c;
+    border-radius: 36px;
     position: relative;
-    box-shadow: 0 0 0 2px #333, inset 0 0 20px rgba(255,255,255,0.05), 0 20px 50px rgba(0,0,0,0.8);
+    box-shadow: 0 0 0 2px #2c2c34, inset 0 0 24px rgba(255,255,255,0.04), 0 24px 60px rgba(0,0,0,0.9);
     display: flex;
     flex-direction: column;
-    align-items: center;
-    justify-content: center;
+    align-items: stretch;
+    justify-content: stretch;
 }
 
 .power-button {
     position: absolute;
-    top: -19px; /* 14px border + 5px height */
-    left: 10%; /* Further left */
-    width: 60px;
-    height: 5px;
-    background: #1a1a1a; /* Matches border color */
+    top: -18px; /* 12px border + 6px height */
+    left: 12%;
+    width: 64px;
+    height: 6px;
+    background: #1a1a1f;
     border-radius: 4px 4px 0 0;
     cursor: pointer;
-    z-index: 10;
+    z-index: 12;
     transition: background 0.3s, box-shadow 0.3s;
 }
 
@@ -186,29 +188,115 @@ body {
 }
 
 @keyframes btn-pulse {
-    from { background: #1a1a1a; box-shadow: 0 0 0 rgba(255,255,255,0); }
-    to { background: #333; box-shadow: 0 -5px 15px rgba(255,255,255,0.8); }
+    from { background: #1a1a1f; box-shadow: 0 0 0 rgba(255,255,255,0); }
+    to { background: #3b3b44; box-shadow: 0 -5px 15px rgba(255,255,255,0.8); }
 }
 
 .phone-notch {
     position: absolute;
-    left: 15px;
+    left: 14px;
     top: 50%;
     transform: translateY(-50%);
-    width: 25px;
-    height: 90px;
-    background: #050505;
-    border-radius: 15px;
-    box-shadow: inset 0 0 5px #000;
+    width: 22px;
+    height: 92px;
+    background: #060608;
+    border-radius: 12px;
+    box-shadow: inset 0 0 5px #000, 0 0 0 1px rgba(255,255,255,0.04);
     z-index: 10;
     display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
+    gap: 10px;
 }
 
+.speaker-slit {
+    width: 3px;
+    height: 26px;
+    background: #18181c;
+    border-radius: 2px;
+}
+
+.phone-home-bar {
+    position: absolute;
+    right: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 4px;
+    height: 92px;
+    background: rgba(255,255,255,0.16);
+    border-radius: 3px;
+    z-index: 10;
+    pointer-events: none;
+}
+
+.phone-display {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    padding: 16px 52px 18px 52px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    overflow: hidden;
+}
+
+.phone-status-bar {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-family: var(--font-sys);
+    font-size: 0.72rem;
+    letter-spacing: 1.5px;
+    color: rgba(255,255,255,0.58);
+    padding-bottom: 8px;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+    flex-shrink: 0;
+    transition: opacity 0.4s ease;
+}
+.phone-status-bar.hidden { visibility: hidden; opacity: 0; pointer-events: none; }
+.status-left { flex: 1; text-align: left; display: flex; align-items: center; gap: 6px; color: rgba(255,150,140,0.85); }
+.status-center { flex: 1; text-align: center; font-weight: 700; color: rgba(255,255,255,0.8); }
+.status-right { flex: 1; text-align: right; }
+.bat-low { color: #ff6655; font-weight: 700; }
+.sig-bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 10px; }
+.sig-bars i { display: block; width: 2px; background: rgba(255,255,255,0.22); }
+.sig-bars i:nth-child(1) { height: 3px; }
+.sig-bars i:nth-child(2) { height: 5px; }
+.sig-bars i:nth-child(3) { height: 8px; }
+.sig-bars i:nth-child(4) { height: 10px; }
+
+.phone-body {
+    flex: 1;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    min-height: 0;
+}
+
+.phone-footer-meta {
+    width: 100%;
+    text-align: center;
+    font-family: var(--font-sys);
+    font-size: 0.65rem;
+    letter-spacing: 2px;
+    padding-left: 2px;
+    color: rgba(255,255,255,0.34);
+    text-transform: uppercase;
+    padding-top: 6px;
+    flex-shrink: 0;
+    transition: opacity 0.4s ease;
+}
+.phone-footer-meta.hidden { visibility: hidden; opacity: 0; pointer-events: none; }
+
 .camera-lens {
-    width: 12px;
-    height: 12px;
+    width: 11px;
+    height: 11px;
     background: #111;
     border-radius: 50%;
     border: 2px solid #222;
@@ -231,16 +319,42 @@ body {
 .message-container {
     position: relative;
     z-index: 2;
-    max-width: 800px;
-    width: 85%;
-    padding: 20px;
-    margin-top: 0;
+    width: 100%;
+    max-width: 620px;
+    padding: 8px 16px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
     text-align: center;
     font-family: var(--font-sys);
-    font-size: clamp(0.9rem, 2vw, 1.8rem); /* Made smaller */
-    color: #ffffff;
-    line-height: 1.7;
-    text-shadow: 0 0 6px rgba(255, 255, 255, 0.3);
+}
+
+.voicemail-header {
+    font-family: var(--font-ui);
+    font-size: clamp(0.62rem, 1vw, 0.78rem);
+    letter-spacing: 3px;
+    padding-left: 3px;
+    color: #ffaa44;
+    text-transform: uppercase;
+    text-shadow: 0 0 8px rgba(255,170,68,0.28);
+}
+
+.voicemail-divider {
+    width: 80px;
+    height: 1px;
+    margin: 10px auto 12px;
+    background: linear-gradient(90deg, transparent, rgba(255,170,68,0.55), transparent);
+}
+
+.voicemail-body {
+    max-width: 580px;
+    font-family: var(--font-sys);
+    font-size: clamp(0.86rem, 1.32vw, 1.08rem);
+    color: #ece8e1;
+    line-height: 1.65;
+    text-shadow: 0 0 6px rgba(255, 255, 255, 0.22);
+    text-align: center;
 }
 
 /* Loading Spinner */
@@ -289,7 +403,9 @@ body {
     color: #fff;
     font-size: 0.85rem;
     letter-spacing: 4px;
+    padding-left: 4px;
     text-transform: uppercase;
+    text-align: center;
     text-shadow: 0 0 10px rgba(255,255,255,0.5);
     z-index: 52;
     animation: pulse 2s infinite alternate;
@@ -354,22 +470,25 @@ body {
 }
 .name-prompt {
     font-family: var(--font-sys);
-    font-size: clamp(0.8rem, 1.5vw, 1.2rem);
-    color: rgba(255, 255, 255, 0.6);
+    font-size: clamp(0.8rem, 1.4vw, 1.05rem);
+    color: rgba(255, 255, 255, 0.72);
     letter-spacing: 3px;
+    padding-left: 3px;
     text-transform: uppercase;
     text-shadow: 0 0 8px rgba(255,255,255,0.2);
+    text-align: center;
 }
 #player-name-input {
     width: 100%;
     padding: 12px 16px;
     background: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.2);
+    border: 1px solid rgba(255, 255, 255, 0.24);
     border-radius: 4px;
     color: #fff;
     font-family: var(--font-sys);
-    font-size: clamp(1rem, 2vw, 1.4rem);
+    font-size: clamp(0.95rem, 1.8vw, 1.25rem);
     letter-spacing: 2px;
+    padding-left: 18px;
     text-align: center;
     outline: none;
     transition: border-color 0.3s, box-shadow 0.3s;
@@ -384,10 +503,10 @@ body {
     box-shadow: 0 0 15px rgba(255, 255, 255, 0.15), inset 0 0 10px rgba(255,255,255,0.03);
 }
 #name-submit-btn {
-    padding: 10px 30px;
+    padding: 10px 28px 10px 32px;
     background: transparent;
-    border: 1px solid rgba(255, 255, 255, 0.3);
-    color: rgba(255, 255, 255, 0.7);
+    border: 1px solid rgba(255, 255, 255, 0.34);
+    color: rgba(255, 255, 255, 0.8);
     font-family: var(--font-ui);
     font-size: 0.75rem;
     letter-spacing: 4px;
@@ -416,26 +535,54 @@ body {
         height: 100dvh;
     }
     .landscape-phone-frame {
-        width: 92vw;
-        height: 45vw;
-        max-height: 38vh;
-        border-width: 10px;
+        width: 94vw;
+        aspect-ratio: 18 / 10;
+        max-height: 54dvh;
+        min-height: 235px;
+        border-width: 8px;
         border-radius: 24px;
     }
     .power-button {
-        top: -15px;
+        top: -13px;
         width: 50px;
         height: 5px;
     }
     .phone-notch {
-        width: 18px;
-        height: 65px;
-        left: 10px;
+        width: 16px;
+        height: 62px;
+        left: 8px;
+    }
+    .phone-home-bar {
+        right: 8px;
+        height: 62px;
+        width: 3px;
+    }
+    .phone-display {
+        padding: 10px 34px 12px 34px;
+    }
+    .phone-status-bar {
+        font-size: 0.58rem;
+        padding-bottom: 5px;
+    }
+    .phone-footer-meta {
+        font-size: 0.52rem;
+        padding-top: 4px;
     }
     .message-container {
-        font-size: clamp(0.7rem, 2.5vw, 0.95rem);
-        padding: 8px;
-        width: 90%;
+        padding: 4px 6px;
+        width: 100%;
+    }
+    .voicemail-header {
+        font-size: 0.58rem;
+        letter-spacing: 2px;
+        padding-left: 2px;
+    }
+    .voicemail-divider {
+        margin: 6px auto 8px;
+    }
+    .voicemail-body {
+        font-size: clamp(0.74rem, 2.3vw, 0.9rem);
+        line-height: 1.5;
     }
     .proceed-prompt {
         font-size: 0.7rem;

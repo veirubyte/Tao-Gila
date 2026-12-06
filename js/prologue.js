@@ -185,11 +185,17 @@ document.addEventListener("DOMContentLoaded", () => {
     const proceedPrompt = document.getElementById('proceed-prompt');
     const flashOverlay = document.getElementById('flash');
     
-    let message = "OCT 31 • 11:58 PM — NO SIGNAL (SITIO TAO-GILA BOUNDARY)\n\nLola Ising's last voicemail is waiting...";
+    let message = "Lola Ising's last voice note is waiting...";
     let charIndex = 0;
+    let isTypingMessage = false;
+    let typeTimer = null;
+    let phonePickedUp = false;
+    let phoneTurnedOn = false;
     
     phoneContainer.addEventListener('click', (e) => {
         e.stopPropagation(); // prevent body click
+        if (phonePickedUp) return;
+        phonePickedUp = true;
         
         // Ensure audio
         if (audioCtx.state === 'suspended') audioCtx.resume();
@@ -204,11 +210,12 @@ document.addEventListener("DOMContentLoaded", () => {
         setTimeout(() => {
             phoneScreen.classList.remove('hidden');
             
-            // Prompt user to turn on phone
-            const turnOnPrompt = document.getElementById('turn-on-prompt');
-            const powerButton = document.getElementById('power-button');
-            if (turnOnPrompt) turnOnPrompt.classList.remove('hidden');
-            if (powerButton) powerButton.classList.add('pulse');
+            if (!phoneTurnedOn) {
+                const turnOnPrompt = document.getElementById('turn-on-prompt');
+                const powerButton = document.getElementById('power-button');
+                if (turnOnPrompt) turnOnPrompt.classList.remove('hidden');
+                if (powerButton) powerButton.classList.add('pulse');
+            }
         }, 800);
     });
     
@@ -216,10 +223,14 @@ document.addEventListener("DOMContentLoaded", () => {
     const powerButton = document.getElementById('power-button');
     const turnOnPrompt = document.getElementById('turn-on-prompt');
     const messageContainer = document.getElementById('message-container');
+    const statusBar = document.getElementById('phone-status-bar');
+    const footerMeta = document.getElementById('phone-footer-meta');
     
     if (powerButton) {
         powerButton.addEventListener('click', (e) => {
             e.stopPropagation();
+            if (phoneTurnedOn) return;
+            phoneTurnedOn = true;
             
             // Remove prompt and pulse
             powerButton.classList.remove('pulse');
@@ -239,6 +250,8 @@ document.addEventListener("DOMContentLoaded", () => {
                 if (spinner) {
                     spinner.classList.add('hidden');
                 }
+                if (statusBar) statusBar.classList.remove('hidden');
+                if (footerMeta) footerMeta.classList.remove('hidden');
                 
                 // Show name input after spinner
                 setTimeout(() => {
@@ -277,13 +290,12 @@ document.addEventListener("DOMContentLoaded", () => {
                         // Hide name input
                         if (nameContainer) nameContainer.classList.add('hidden');
                         
-                        // Build the personalized voicemail from Lola Ising
-                        message = "OCT 31 • 11:58 PM — NO SIGNAL (SITIO TAO-GILA BOUNDARY)\n\nLast saved voice note — Lola Ising: '" + name + ", if this phone still lights up past the rusted marker, listen to me. Thirty years ago tonight, you were burning with fever in my arms. Four good neighbors stayed behind in the dark of Tao-Gila and paid the Diwata's price so you could breathe. Before I go... don't leave Teban, Clara, little Lukas, and Kanor rotting in that eclipse. Come home, apo...'";
-                        
+                        // Build the personalized message from Lola Ising
+                        message = name + ", if this old phone still lights up past the highway marker, listen carefully. On October 31, 1995, four neighbors stayed behind in the dark of Tao-Gila so I could carry you out alive through the flood. Don't let that eclipse keep their souls, apo.";
+
                         // Fade in screen content and start typing
                         setTimeout(() => {
                             if (messageContainer) {
-                                messageContainer.style.whiteSpace = 'pre-line';
                                 messageContainer.style.opacity = '1';
                             }
                             playTypeSound();
@@ -314,7 +326,25 @@ document.addEventListener("DOMContentLoaded", () => {
     
     
     // Phase 3: Typing the message
+    function finishTypingEarly() {
+        if (!isTypingMessage) return;
+        isTypingMessage = false;
+        if (typeTimer) { clearTimeout(typeTimer); typeTimer = null; }
+        typedElement.textContent = message;
+        charIndex = message.length;
+        setTimeout(() => {
+            proceedPrompt.classList.remove('hidden');
+        }, 350);
+    }
+
+    if (phoneScreen) {
+        phoneScreen.addEventListener('click', () => {
+            if (isTypingMessage) finishTypingEarly();
+        });
+    }
+
     function typeMessage() {
+        isTypingMessage = true;
         if (charIndex < message.length) {
             const char = message.charAt(charIndex);
             typedElement.textContent += char;
@@ -326,20 +356,21 @@ document.addEventListener("DOMContentLoaded", () => {
             }
             
             // Determine delay for dramatic pacing
-            let delay = 50 + Math.random() * 50; // normal typing speed
+            let delay = 42 + Math.random() * 38;
             
             if (char === '.') {
-                delay = 400; // long pause for periods/ellipses
+                delay = 320;
             } else if (char === ',' || char === '?') {
-                delay = 300; // medium pause
+                delay = 220;
             }
             
-            setTimeout(typeMessage, delay);
+            typeTimer = setTimeout(typeMessage, delay);
         } else {
-            // Typing finished
+            isTypingMessage = false;
+            typeTimer = null;
             setTimeout(() => {
                 proceedPrompt.classList.remove('hidden');
-            }, 2500); // Wait 2.5 seconds before showing prompt
+            }, 900);
         }
     }
     
